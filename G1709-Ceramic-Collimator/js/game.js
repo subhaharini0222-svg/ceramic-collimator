@@ -193,12 +193,15 @@
     } else {
       state.thermalCracks.forEach(crack => { crack.active = true; });
       state.obstacles = [
-        { x: 390, y: 410, width: 70, height: 30, type: "kiln-baffle" },
-        { x: 580, y: 410, width: 70, height: 30, type: "kiln-baffle" },
-        { x: 700, y: 270, width: 55, height: 55, type: "ceramic-crate" }
+        { x: 390, y: 390, width: 86, height: 34, type: "kiln-baffle" },
+        { x: 535, y: 330, width: 58, height: 92, type: "kiln-baffle" },
+        { x: 650, y: 410, width: 78, height: 34, type: "kiln-baffle" },
+        { x: 705, y: 235, width: 58, height: 58, type: "ceramic-crate" },
+        { x: 810, y: 385, width: 72, height: 48, type: "ceramic-crate" },
+        { x: 455, y: 245, width: 42, height: 42, type: "kiln-baffle" }
       ];
-      state.targets[0].x = 760; state.targets[0].y = 330; state.targets[0].orientation = 0;
-      state.targets[1].x = 850; state.targets[1].y = 190; state.targets[1].orientation = 0;
+      state.targets[0].x = 810; state.targets[0].y = 210; state.targets[0].openingRadius = 16; state.targets[0].orientation = Math.PI;
+      state.targets[1].x = 900; state.targets[1].y = 330; state.targets[1].openingRadius = 16; state.targets[1].orientation = Math.PI / 2;
     }
     state.interactionObjects.forEach(object => { object.activated = false; });
     state.spawnTimer = 0;
@@ -952,6 +955,10 @@
         ctx.moveTo(obstacle.x + obstacle.width - 8, obstacle.y + 8); ctx.lineTo(obstacle.x + 8, obstacle.y + obstacle.height - 8);
         ctx.stroke();
       }
+      if (state.layoutMode !== "beginner") {
+        ctx.fillStyle = "rgba(255,184,77,.18)";
+        ctx.fillRect(obstacle.x + 4, obstacle.y + 4, obstacle.width - 8, 3);
+      }
       ctx.restore();
     }
   }
@@ -1091,7 +1098,7 @@
     if (ui.levelChallenge) {
       ui.levelChallenge.textContent = state.layoutMode === "beginner"
         ? "Beginner challenge: achieve 70% beam alignment and activate both targets."
-        : "Advanced challenge: maintain alignment and activate both targets.";
+        : "Kiln II challenge: route the beam around dense obstacles and activate both relocated targets.";
     }
   }
 
@@ -1116,7 +1123,7 @@
   if (layoutButton) {
     layoutButton.addEventListener("click", () => {
       state.layoutMode = state.layoutMode === "beginner" ? "advanced" : "beginner";
-      layoutButton.textContent = state.layoutMode === "beginner" ? "BEGINNER" : "ADVANCED";
+      layoutButton.textContent = state.layoutMode === "beginner" ? "KILN I / BEGINNER" : "KILN II / CHALLENGE";
       layoutButton.setAttribute("aria-pressed", String(state.layoutMode === "beginner"));
       reset();
     });
