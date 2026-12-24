@@ -3,6 +3,9 @@
 
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
+  const VIEW_WIDTH = 960;
+  const VIEW_HEIGHT = 540;
+  let renderDpr = 1;
   const startOverlay = document.getElementById("startOverlay");
   const pauseOverlay = document.getElementById("pauseOverlay");
   const startButton = document.getElementById("startButton");
@@ -93,8 +96,8 @@
   function spawnItem() {
     const hazard = Math.random() < .38;
     state.items.push({
-      x: canvas.width + 30,
-      y: random(55, canvas.height - 55),
+      x: VIEW_WIDTH + 30,
+      y: random(55, VIEW_HEIGHT - 55),
       radius: hazard ? random(17, 24) : random(13, 18),
       speed: random(150, 235),
       type: hazard ? (Math.random() < .5 ? "fracture" : "contamination") : "photon",
@@ -129,7 +132,7 @@
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     p.x = Math.max(55, Math.min(380, p.x));
-    p.y = Math.max(38, Math.min(canvas.height - 38, p.y));
+    p.y = Math.max(38, Math.min(VIEW_HEIGHT - 38, p.y));
 
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0) {
@@ -177,7 +180,7 @@
 
     // Recessed chamber walls
     ctx.fillStyle = "#171923";
-    ctx.fillRect(0, 0, canvas.width, horizon);
+    ctx.fillRect(0, 0, VIEW_WIDTH, horizon);
     ctx.fillStyle = "#29241f";
     ctx.beginPath();
     ctx.moveTo(62, 50); ctx.lineTo(898, 50); ctx.lineTo(830, horizon); ctx.lineTo(130, horizon); ctx.closePath();
@@ -185,9 +188,9 @@
 
     // Left and right masonry walls
     ctx.fillStyle = "#34302b";
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(62, 50); ctx.lineTo(130, horizon); ctx.lineTo(0, canvas.height); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(62, 50); ctx.lineTo(130, horizon); ctx.lineTo(0, VIEW_HEIGHT); ctx.closePath(); ctx.fill();
     ctx.fillStyle = "#2b2927";
-    ctx.beginPath(); ctx.moveTo(canvas.width, 0); ctx.lineTo(898, 50); ctx.lineTo(830, horizon); ctx.lineTo(canvas.width, canvas.height); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(VIEW_WIDTH, 0); ctx.lineTo(898, 50); ctx.lineTo(830, horizon); ctx.lineTo(VIEW_WIDTH, VIEW_HEIGHT); ctx.closePath(); ctx.fill();
 
     // Brick courses and mortar
     ctx.strokeStyle = "rgba(10,8,8,.38)";
@@ -222,18 +225,18 @@
     ctx.restore();
 
     // Stone/tile floor
-    const floor = ctx.createLinearGradient(0, horizon, 0, canvas.height);
+    const floor = ctx.createLinearGradient(0, horizon, 0, VIEW_HEIGHT);
     floor.addColorStop(0, "#51463b");
     floor.addColorStop(1, "#242126");
     ctx.fillStyle = floor;
-    ctx.beginPath(); ctx.moveTo(130, horizon); ctx.lineTo(830, horizon); ctx.lineTo(canvas.width, canvas.height); ctx.lineTo(0, canvas.height); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(130, horizon); ctx.lineTo(830, horizon); ctx.lineTo(VIEW_WIDTH, VIEW_HEIGHT); ctx.lineTo(0, VIEW_HEIGHT); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = "rgba(20,17,18,.5)";
     ctx.lineWidth = 2;
-    for (let y = horizon + 22; y < canvas.height; y += 38) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+    for (let y = horizon + 22; y < VIEW_HEIGHT; y += 38) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(VIEW_WIDTH, y); ctx.stroke();
     }
-    for (let x = -80; x < canvas.width + 80; x += 92) {
-      ctx.beginPath(); ctx.moveTo(480 + (x - 480) * .22, horizon); ctx.lineTo(x, canvas.height); ctx.stroke();
+    for (let x = -80; x < VIEW_WIDTH + 80; x += 92) {
+      ctx.beginPath(); ctx.moveTo(480 + (x - 480) * .22, horizon); ctx.lineTo(x, VIEW_HEIGHT); ctx.stroke();
     }
 
     // Ceramic decoration: shelves and vessels
@@ -301,6 +304,16 @@
     ctx.shadowBlur = 0;
   }
 
+  function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (dpr === renderDpr && canvas.width === Math.round(VIEW_WIDTH * dpr) && canvas.height === Math.round(VIEW_HEIGHT * dpr)) return;
+    renderDpr = dpr;
+    canvas.width = Math.round(VIEW_WIDTH * dpr);
+    canvas.height = Math.round(VIEW_HEIGHT * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+  }
+
   function drawPlayer(p) {
     ctx.save();
     ctx.translate(p.x, p.y);
@@ -318,7 +331,7 @@
     ctx.save();
     ctx.strokeStyle = "rgba(92,225,230,.25)";
     ctx.setLineDash([4, 5]);
-    ctx.beginPath(); ctx.moveTo(p.x + 28, p.y); ctx.lineTo(canvas.width, p.y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(p.x + 28, p.y); ctx.lineTo(VIEW_WIDTH, p.y); ctx.stroke();
     ctx.restore();
   }
 
@@ -379,13 +392,17 @@
   }
 
   function loop(now) {
-    const dt = Math.min(.033, (now - state.lastTime) / 1000 || 0);
+    const elapsed = state.lastTime ? (now - state.lastTime) / 1000 : 0;
+    const dt = Math.min(.05, elapsed);
     state.lastTime = now;
     if (state.running && !state.paused) update(dt);
+    ctx.setTransform(renderDpr, 0, 0, renderDpr, 0, 0);
     draw();
     updateUi();
     requestAnimationFrame(loop);
   }
+
+  window.addEventListener("resize", resizeCanvas);
 
   startButton.addEventListener("click", startGame);
   resumeButton.addEventListener("click", togglePause);
@@ -404,10 +421,10 @@
   let pointerActive = false;
   function movePlayerFromPointer(e) {
     const rect = canvas.getBoundingClientRect();
-    const x = (e.clientX - rect.left) * canvas.width / rect.width;
-    const y = (e.clientY - rect.top) * canvas.height / rect.height;
+    const x = (e.clientX - rect.left) * VIEW_WIDTH / rect.width;
+    const y = (e.clientY - rect.top) * VIEW_HEIGHT / rect.height;
     state.player.x += (Math.min(380, Math.max(55, x)) - state.player.x) * .18;
-    state.player.y += (Math.max(38, Math.min(canvas.height - 38, y)) - state.player.y) * .18;
+    state.player.y += (Math.max(38, Math.min(VIEW_HEIGHT - 38, y)) - state.player.y) * .18;
   }
   canvas.addEventListener("pointerdown", e => { pointerActive = true; canvas.setPointerCapture(e.pointerId); movePlayerFromPointer(e); });
   canvas.addEventListener("pointermove", e => { if (pointerActive) movePlayerFromPointer(e); });
@@ -465,6 +482,7 @@
     soundButton.setAttribute("aria-pressed", String(state.sound));
   });
 
+  resizeCanvas();
   draw();
   updateUi();
   requestAnimationFrame(loop);
