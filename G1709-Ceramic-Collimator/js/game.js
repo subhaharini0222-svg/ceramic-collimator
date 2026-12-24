@@ -47,10 +47,11 @@
       { x: 510, y: 250, timer: 0, color: "#ffb84d" }
     ],
     collimatorNodes: [
-      { x: 330, y: 300, radius: 18, active: false },
-      { x: 630, y: 300, radius: 18, active: false },
-      { x: 480, y: 170, radius: 18, active: false }
+      { x: 330, y: 300, radius: 22, active: true, label: "NODE A", ceramic: "#d9aa83" },
+      { x: 630, y: 300, radius: 22, active: true, label: "NODE B", ceramic: "#8fc0bd" }
     ],
+    selectedNode: 0,
+    adjustMode: false,
     targets: [
       { x: 760, y: 330, radius: 26, active: false },
       { x: 850, y: 190, radius: 26, active: false }
@@ -93,7 +94,9 @@
     state.remaining = 60;
     state.items = [];
     state.particles = [];
-    state.collimatorNodes.forEach(node => { node.active = false; });
+    state.collimatorNodes.forEach((node, index) => { node.active = true; if (index === 0) { node.x = 330; node.y = 300; } else { node.x = 630; node.y = 300; } });
+    state.selectedNode = 0;
+    state.adjustMode = false;
     state.targets.forEach(target => { target.active = false; });
     state.interactionObjects.forEach(object => { object.activated = false; });
     state.spawnTimer = 0;
@@ -142,27 +145,35 @@
     const angle = state.rayDirection * Math.PI / 180;
     const perpendicularX = Math.cos(angle + Math.PI / 2);
     const perpendicularY = Math.sin(angle + Math.PI / 2);
-    for (const emitter of state.emitters) {
-      emitter.timer -= dt;
-      if (emitter.timer <= 0) {
+    const rayEmitters = [
+      { node: state.collimatorNodes[0], direction: angle },
+      { node: state.collimatorNodes[1], direction: angle + Math.PI }
+    ];
+    for (let emitterIndex = 0; emitterIndex < rayEmitters.length; emitterIndex++) {
+      const emitter = rayEmitters[emitterIndex];
+      const timerEmitter = state.emitters[emitterIndex];
+      timerEmitter.timer -= dt;
+      if (timerEmitter.timer <= 0) {
         for (let lane = -2; lane <= 2; lane++) {
           const offset = lane * 7;
           const spread = random(-.018, .018);
+          const sourceX = emitter.node.x;
+          const sourceY = emitter.node.y;
           state.particles.push({
-            x: emitter.x + perpendicularX * offset,
-            y: emitter.y + perpendicularY * offset,
-            prevX: emitter.x + perpendicularX * offset,
-            prevY: emitter.y + perpendicularY * offset,
-            vx: Math.cos(angle + spread) * state.raySpeed,
-            vy: Math.sin(angle + spread) * state.raySpeed,
+            x: sourceX + perpendicularX * offset,
+            y: sourceY + perpendicularY * offset,
+            prevX: sourceX + perpendicularX * offset,
+            prevY: sourceY + perpendicularY * offset,
+            vx: Math.cos(emitter.direction + spread) * state.raySpeed,
+            vy: Math.sin(emitter.direction + spread) * state.raySpeed,
             life: random(1.8, 2.6),
             maxLife: 2.6,
-            color: emitter.color,
+            color: emitter.node.ceramic === "#d9aa83" ? "#5ce1e6" : "#ffb84d",
             size: lane === 0 ? 3 : 2,
             type: "ray"
           });
         }
-        emitter.timer = random(.075, .12);
+        timerEmitter.timer = random(.075, .12);
       }
     }
   }
@@ -173,7 +184,7 @@
       if (Math.hypot(p.x - object.x, p.y - object.y) < p.radius + object.radius + 18) {
         object.activated = !object.activated;
         if (object.label === "NODE CONSOLE") {
-          state.collimatorNodes.forEach((node, index) => { node.active = object.activated || index === 0; });
+          state.collimatorNodes.forEach(node => { node.active = object.activated || true; });
         } else {
           state.targets.forEach(target => { target.active = object.activated; });
         }
@@ -413,6 +424,11 @@
     for (const node of state.collimatorNodes) {
       ctx.save();
       ctx.translate(node.x, node.y);
+      ctx.fillStyle = node.ceramic;
+      ctx.beginPath(); ctx.roundRect(-29, -29, 58, 58, 10); ctx.fill();
+      ctx.strokeStyle = "#efe2cf";
+      ctx.lineWidth = 2;
+      ctx.stroke();
       ctx.shadowColor = node.active ? "#5ce1e6" : "#8997aa";
       ctx.shadowBlur = node.active ? 18 : 4;
       ctx.strokeStyle = node.active ? "#5ce1e6" : "#8997aa";
@@ -420,8 +436,27 @@
       ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(0, 0, node.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.stroke();
+      ctx.shadowBlur = 0;
+      if (state.collimatorNodes[state.selectedNode] === node) {
+        ctx.strokeStyle = "#fff1bd";
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.arc(0, 0, node.radius + 8, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.fillStyle = "#09111f";
+      ctx.font = "700 8px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(node.label, 0, 41);
       ctx.restore();
     }
+
+    const a = state.collimatorNodes[0];
+    const b = state.collimatorNodes[1];
+    ctx.save();
+    ctx.strokeStyle = "rgba(92,225,230,.35)";
+    ctx.setLineDash([6, 8]);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.restore();
   }
 
   function drawTargets() {
@@ -612,6 +647,25 @@
     if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key)) e.preventDefault();
     if (key === "p") togglePause();
     if (key === "e") interact();
+    if (key === "1") state.selectedNode = 0;
+    if (key === "2") state.selectedNode = 1;
+    if (key === "n") state.adjustMode = !state.adjustMode;
+    if (state.adjustMode) {
+      const node = state.collimatorNodes[state.selectedNode];
+      const step = e.shiftKey ? 12 : 4;
+      if (key === "ArrowLeft") node.x -= step;
+      if (key === "ArrowRight") node.x += step;
+      if (key === "ArrowUp") node.y -= step;
+      if (key === "ArrowDown") node.y += step;
+      node.x = Math.max(55, Math.min(VIEW_WIDTH - 55, node.x));
+      node.y = Math.max(55, Math.min(VIEW_HEIGHT - 55, node.y));
+      if (["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)) {
+        state.rayDirection = Math.atan2(
+          state.collimatorNodes[1].y - state.collimatorNodes[0].y,
+          state.collimatorNodes[1].x - state.collimatorNodes[0].x
+        ) * 180 / Math.PI;
+      }
+    }
     if (key === "[") {
       state.rayDirection = Math.max(-180, state.rayDirection - 5);
       if (rayDirectionInput) {
@@ -643,6 +697,22 @@
   canvas.addEventListener("pointerdown", e => { pointerActive = true; canvas.setPointerCapture(e.pointerId); movePlayerFromPointer(e); });
   canvas.addEventListener("pointermove", e => { if (pointerActive) movePlayerFromPointer(e); });
   canvas.addEventListener("pointerup", () => { pointerActive = false; });
+
+  canvas.addEventListener("dblclick", e => {
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left) * VIEW_WIDTH / rect.width;
+    const y = (e.clientY - rect.top) * VIEW_HEIGHT / rect.height;
+    let nearest = -1;
+    let nearestDistance = Infinity;
+    state.collimatorNodes.forEach((node, index) => {
+      const distance = Math.hypot(x - node.x, y - node.y);
+      if (distance < nearestDistance) { nearestDistance = distance; nearest = index; }
+    });
+    if (nearest >= 0 && nearestDistance < 55) {
+      state.selectedNode = nearest;
+      state.adjustMode = true;
+    }
+  });
 
   function startGame() {
     reset();
