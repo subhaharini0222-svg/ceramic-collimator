@@ -58,10 +58,10 @@
     ],
     selectedNode: 0,
     adjustMode: false,
+    layoutMode: "beginner",
     targets: [
-Implement reliable collision detection between beams, objects, obstacles and target apertures.
-      { x: 760, y: 330, radius: 26, openingRadius: 18, active: false, hits: 0, hitCooldown: 0, orientation: 0 },
-      { x: 850, y: 190, radius: 26, openingRadius: 18, active: false, hits: 0, hitCooldown: 0, orientation: Math.PI / 2 }
+      { x: 760, y: 300, radius: 30, openingRadius: 22, active: true, hits: 0, hitCooldown: 0, orientation: 0, label: "TARGET 1" },
+      { x: 850, y: 300, radius: 30, openingRadius: 22, active: true, hits: 0, hitCooldown: 0, orientation: Math.PI, label: "TARGET 2" }
     ],
     obstacles: [
       { x: 390, y: 410, width: 70, height: 30, type: "kiln-baffle" },
@@ -150,7 +150,20 @@ Implement reliable collision detection between beams, objects, obstacles and tar
     state.selectedNode = 0;
     state.adjustMode = false;
     state.rayDirection = 0;
-    state.targets.forEach(target => { target.active = false; });
+    state.targets.forEach(target => { target.active = true; });
+    if (state.layoutMode === "beginner") {
+      state.obstacles = [];
+      state.targets[0].x = 760; state.targets[0].y = 300; state.targets[0].orientation = 0;
+      state.targets[1].x = 850; state.targets[1].y = 300; state.targets[1].orientation = Math.PI;
+    } else {
+      state.obstacles = [
+        { x: 390, y: 410, width: 70, height: 30, type: "kiln-baffle" },
+        { x: 580, y: 410, width: 70, height: 30, type: "kiln-baffle" },
+        { x: 700, y: 270, width: 55, height: 55, type: "ceramic-crate" }
+      ];
+      state.targets[0].x = 760; state.targets[0].y = 330; state.targets[0].orientation = 0;
+      state.targets[1].x = 850; state.targets[1].y = 190; state.targets[1].orientation = Math.PI / 2;
+    }
     state.interactionObjects.forEach(object => { object.activated = false; });
     state.spawnTimer = 0;
     state.player.x = 210;
@@ -470,6 +483,10 @@ Implement reliable collision detection between beams, objects, obstacles and tar
   }
 
   function drawBackground() {
+    if (state.layoutMode === "beginner") {
+      drawBeginnerKiln();
+      return;
+    }
     const horizon = 385;
     const flicker = 0.94 + Math.sin(performance.now() * .004) * .04;
 
@@ -563,6 +580,51 @@ Implement reliable collision detection between beams, objects, obstacles and tar
     ctx.restore();
   }
 
+  function drawBeginnerKiln() {
+    ctx.fillStyle = "#201d22";
+    ctx.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
+
+    ctx.fillStyle = "#383238";
+    ctx.fillRect(0, 0, 54, VIEW_HEIGHT);
+    ctx.fillRect(VIEW_WIDTH - 54, 0, 54, VIEW_HEIGHT);
+    ctx.fillStyle = "#4a4141";
+    ctx.fillRect(54, 48, VIEW_WIDTH - 108, 48);
+
+    ctx.strokeStyle = "rgba(255,255,255,.12)";
+    ctx.lineWidth = 2;
+    for (let y = 96; y < 385; y += 48) {
+      ctx.beginPath(); ctx.moveTo(54, y); ctx.lineTo(VIEW_WIDTH - 54, y); ctx.stroke();
+    }
+    for (let x = 54; x < VIEW_WIDTH - 54; x += 72) {
+      ctx.beginPath(); ctx.moveTo(x, 96); ctx.lineTo(x, 385); ctx.stroke();
+    }
+
+    ctx.fillStyle = "#62584f";
+    ctx.beginPath();
+    ctx.moveTo(54, 385); ctx.lineTo(VIEW_WIDTH - 54, 385);
+    ctx.lineTo(VIEW_WIDTH, VIEW_HEIGHT); ctx.lineTo(0, VIEW_HEIGHT); ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = "#17141a";
+    ctx.fillRect(92, 280, 170, 12);
+    drawPot(125, 280, 24, "#b56a3d", "#d69b68");
+    drawPot(205, 280, 20, "#667c75", "#9daf9d");
+
+    ctx.fillStyle = "#17141a";
+    ctx.fillRect(VIEW_WIDTH - 262, 280, 170, 12);
+    drawVase(VIEW_WIDTH - 220, 280, 18, "#c0a66b", "#d8c58c");
+
+    ctx.fillStyle = "#100d0d";
+    ctx.beginPath();
+    ctx.arc(480, 335, 72, Math.PI, 0);
+    ctx.lineTo(552, 385); ctx.lineTo(408, 385); ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = "rgba(255,184,77,.55)";
+    ctx.beginPath(); ctx.arc(480, 335, 48, 0, Math.PI * 2); ctx.fill();
+
+    drawSconce(54, 180);
+    drawSconce(VIEW_WIDTH - 54, 180);
+  }
+
   function drawPot(x, baseY, radius, fill, rim) {
     ctx.fillStyle = fill;
     ctx.beginPath();
@@ -653,6 +715,11 @@ Implement reliable collision detection between beams, objects, obstacles and tar
       ctx.beginPath(); ctx.arc(target.radius * .15, 0, target.openingRadius * .55, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(255,207,120,.35)"; ctx.fill();
       ctx.strokeStyle = "#ffcf78"; ctx.stroke();
+      ctx.rotate(-target.orientation);
+      ctx.fillStyle = "#fff1bd";
+      ctx.font = "700 8px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(target.label || "TARGET", 0, target.radius + 18);
       ctx.restore();
     }
   }
@@ -817,6 +884,15 @@ Implement reliable collision detection between beams, objects, obstacles and tar
   const rayDirectionValue = document.getElementById("rayDirectionValue");
   const raySpeedInput = document.getElementById("raySpeed");
   const raySpeedValue = document.getElementById("raySpeedValue");
+  const layoutButton = document.getElementById("layoutButton");
+  if (layoutButton) {
+    layoutButton.addEventListener("click", () => {
+      state.layoutMode = state.layoutMode === "beginner" ? "advanced" : "beginner";
+      layoutButton.textContent = state.layoutMode === "beginner" ? "BEGINNER" : "ADVANCED";
+      layoutButton.setAttribute("aria-pressed", String(state.layoutMode === "beginner"));
+      reset();
+    });
+  }
   rayDirectionInput.addEventListener("input", () => {
     state.rayDirection = Number(rayDirectionInput.value);
     rayDirectionValue.textContent = `${state.rayDirection}°`;
