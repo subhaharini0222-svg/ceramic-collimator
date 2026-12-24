@@ -211,6 +211,10 @@ canvas {
   color: #adb8c7;
   font-size: 13px;
 }
+.ray-setting { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.ray-setting label { display: flex; justify-content: space-between; }
+.ray-setting output { color: var(--cyan); font: 11px monospace; }
+.ray-setting input { width: 100%; accent-color: var(--cyan); }
 
 .overlay-card {
   width: min(440px, calc(100% - 40px));

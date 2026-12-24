@@ -40,9 +40,11 @@
     spawnTimer: 0,
     items: [],
     particles: [],
+    rayDirection: 0,
+    raySpeed: 140,
     emitters: [
-      { x: 430, y: 250, timer: 0, color: "#ffb84d", angle: -.15 },
-      { x: 530, y: 250, timer: 0, color: "#5ce1e6", angle: Math.PI + .15 }
+      { x: 430, y: 250, timer: 0, color: "#5ce1e6" },
+      { x: 510, y: 250, timer: 0, color: "#ffb84d" }
     ],
     collimatorNodes: [
       { x: 330, y: 300, radius: 18, active: false },
@@ -137,22 +139,30 @@
   }
 
   function emitParticles(dt) {
+    const angle = state.rayDirection * Math.PI / 180;
+    const perpendicularX = Math.cos(angle + Math.PI / 2);
+    const perpendicularY = Math.sin(angle + Math.PI / 2);
     for (const emitter of state.emitters) {
       emitter.timer -= dt;
       if (emitter.timer <= 0) {
-        const spread = random(-.35, .35);
-        const speed = random(35, 85);
-        state.particles.push({
-          x: emitter.x,
-          y: emitter.y,
-          vx: Math.cos(emitter.angle + spread) * speed,
-          vy: Math.sin(emitter.angle + spread) * speed,
-          life: random(.7, 1.3),
-          maxLife: 1.3,
-          color: emitter.color,
-          size: random(1.5, 3.5)
-        });
-        emitter.timer = random(.025, .065);
+        for (let lane = -2; lane <= 2; lane++) {
+          const offset = lane * 7;
+          const spread = random(-.018, .018);
+          state.particles.push({
+            x: emitter.x + perpendicularX * offset,
+            y: emitter.y + perpendicularY * offset,
+            prevX: emitter.x + perpendicularX * offset,
+            prevY: emitter.y + perpendicularY * offset,
+            vx: Math.cos(angle + spread) * state.raySpeed,
+            vy: Math.sin(angle + spread) * state.raySpeed,
+            life: random(1.8, 2.6),
+            maxLife: 2.6,
+            color: emitter.color,
+            size: lane === 0 ? 3 : 2,
+            type: "ray"
+          });
+        }
+        emitter.timer = random(.075, .12);
       }
     }
   }
@@ -260,6 +270,8 @@
 
     for (let i = state.particles.length - 1; i >= 0; i--) {
       const part = state.particles[i];
+      part.prevX = part.x;
+      part.prevY = part.y;
       part.x += part.vx * dt;
       part.y += part.vy * dt;
       part.life -= dt;
@@ -535,7 +547,19 @@
     for (const part of state.particles) {
       ctx.globalAlpha = Math.max(0, part.life / (part.maxLife || 1));
       ctx.fillStyle = part.color;
-      ctx.fillRect(part.x - (part.size || 2) / 2, part.y - (part.size || 2) / 2, part.size || 4, part.size || 4);
+      if (part.type === "ray") {
+        ctx.strokeStyle = part.color;
+        ctx.lineWidth = part.size || 2;
+        ctx.shadowColor = part.color;
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.moveTo(part.prevX, part.prevY);
+        ctx.lineTo(part.x, part.y);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      } else {
+        ctx.fillRect(part.x - (part.size || 2) / 2, part.y - (part.size || 2) / 2, part.size || 4, part.size || 4);
+      }
     }
     ctx.globalAlpha = 1;
 
@@ -566,6 +590,19 @@
 
   window.addEventListener("resize", resizeCanvas);
 
+  const rayDirectionInput = document.getElementById("rayDirection");
+  const rayDirectionValue = document.getElementById("rayDirectionValue");
+  const raySpeedInput = document.getElementById("raySpeed");
+  const raySpeedValue = document.getElementById("raySpeedValue");
+  rayDirectionInput.addEventListener("input", () => {
+    state.rayDirection = Number(rayDirectionInput.value);
+    rayDirectionValue.textContent = `${state.rayDirection}°`;
+  });
+  raySpeedInput.addEventListener("input", () => {
+    state.raySpeed = Number(raySpeedInput.value);
+    raySpeedValue.textContent = String(state.raySpeed);
+  });
+
   startButton.addEventListener("click", startGame);
   resumeButton.addEventListener("click", togglePause);
 
@@ -575,6 +612,20 @@
     if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key)) e.preventDefault();
     if (key === "p") togglePause();
     if (key === "e") interact();
+    if (key === "[") {
+      state.rayDirection = Math.max(-180, state.rayDirection - 5);
+      if (rayDirectionInput) {
+        rayDirectionInput.value = String(state.rayDirection);
+        rayDirectionValue.textContent = `${state.rayDirection}°`;
+      }
+    }
+    if (key === "]") {
+      state.rayDirection = Math.min(180, state.rayDirection + 5);
+      if (rayDirectionInput) {
+        rayDirectionInput.value = String(state.rayDirection);
+        rayDirectionValue.textContent = `${state.rayDirection}°`;
+      }
+    }
   });
   window.addEventListener("keyup", e => {
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;

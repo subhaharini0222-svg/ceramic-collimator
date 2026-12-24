@@ -81,6 +81,14 @@
               <span>Sound effects</span>
               <button id="menuSoundButton" class="toggle-button" type="button" aria-pressed="true">ON</button>
             </div>
+            <div class="setting-row ray-setting">
+              <label for="rayDirection">Ray direction <output id="rayDirectionValue">0°</output></label>
+              <input id="rayDirection" type="range" min="-180" max="180" value="0">
+            </div>
+            <div class="setting-row ray-setting">
+              <label for="raySpeed">Ray movement <output id="raySpeedValue">140</output></label>
+              <input id="raySpeed" type="range" min="30" max="260" value="140">
+            </div>
             <button class="menu-back" type="button">Back to menu</button>
           </section>
         </div>
@@ -92,6 +100,7 @@
             <p>Move the G1709 carriage to collect photon cores. Avoid fractures and contamination.</p>
             <div class="controls">
               <span>MOVE <kbd>WASD</kbd> / <kbd>ARROWS</kbd></span>
+              <span>RAYS <kbd>[ ]</kbd> DIRECTION</span>
               <span>PAUSE <kbd>P</kbd></span>
             </div>
             <button id="startButton" type="button">START CALIBRATION</button>
