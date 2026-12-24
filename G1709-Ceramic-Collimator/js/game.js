@@ -59,8 +59,9 @@
     selectedNode: 0,
     adjustMode: false,
     targets: [
-      { x: 760, y: 330, radius: 26, active: false },
-      { x: 850, y: 190, radius: 26, active: false }
+Implement reliable collision detection between beams, objects, obstacles and target apertures.
+      { x: 760, y: 330, radius: 26, openingRadius: 18, active: false, hits: 0, hitCooldown: 0, orientation: 0 },
+      { x: 850, y: 190, radius: 26, openingRadius: 18, active: false, hits: 0, hitCooldown: 0, orientation: Math.PI / 2 }
     ],
     obstacles: [
       { x: 390, y: 410, width: 70, height: 30, type: "kiln-baffle" },
@@ -156,6 +157,49 @@
     state.player.y = 270;
     state.player.vx = 0;
     state.player.vy = 0;
+  }
+
+  function rayHitsTargetOpening(part, target) {
+    if (target.hitCooldown > 0) return false;
+    const dx = target.x - part.x;
+    const dy = target.y - part.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance > target.radius + 8) return false;
+
+    // Decompose the ray direction: radial distance must fit the opening,
+    // and the ray must approach through the target's facing aperture.
+    const speed = Math.hypot(part.vx, part.vy);
+    if (speed < 1) return false;
+    const rayX = part.vx / speed;
+    const rayY = part.vy / speed;
+    const openingNormalX = Math.cos(target.orientation);
+    const openingNormalY = Math.sin(target.orientation);
+    const approach = dx * openingNormalX + dy * openingNormalY;
+    const lateral = Math.abs(-openingNormalY * dx + openingNormalX * dy);
+    const movingToward = rayX * openingNormalX + rayY * openingNormalY;
+
+    return approach > 0 && movingToward > .55 && lateral <= target.openingRadius;
+  }
+
+  function detectBeamTargetHits(dt) {
+    for (const target of state.targets) {
+      target.hitCooldown = Math.max(0, target.hitCooldown - dt);
+      if (!target.active || target.hitCooldown > 0) continue;
+      for (const part of state.particles) {
+        if (part.type !== "ray" || !rayHitsTargetOpening(part, target)) continue;
+        target.hits++;
+        target.hitCooldown = .28;
+        state.score += 250;
+        state.alignment = Math.min(100, state.alignment + 8);
+        burst(target.x, target.y, "#ffb84d");
+        beep(780, .1);
+        if (target.hits >= 2) {
+          target.active = false;
+          target.hits = 0;
+        }
+        break;
+      }
+    }
   }
 
   function finish() {
@@ -282,13 +326,10 @@
     }
     for (const target of state.targets) {
       if (target.active && Math.hypot(p.x - target.x, p.y - target.y) < p.radius + target.radius) {
-        target.active = false;
-        state.score += 250;
-        state.alignment = Math.min(100, state.alignment + 8);
-        burst(target.x, target.y, "#ffb84d");
-        beep(780, .1);
+        target.active = true;
       }
     }
+    detectBeamTargetHits(dt);
 
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0) {
@@ -505,13 +546,17 @@
     for (const target of state.targets) {
       ctx.save();
       ctx.translate(target.x, target.y);
+      ctx.rotate(target.orientation);
       ctx.globalAlpha = target.active ? 1 : .28;
       ctx.strokeStyle = target.active ? "#ffb84d" : "#8997aa";
       ctx.fillStyle = "rgba(255,184,77,.12)";
       ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(0, 0, target.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.arc(0, 0, target.radius * .55, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fillStyle = "#ffcf78"; ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, target.radius, -Math.PI / 2, Math.PI / 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -target.openingRadius); ctx.lineTo(target.radius + 10, -target.openingRadius);
+      ctx.moveTo(0, target.openingRadius); ctx.lineTo(target.radius + 10, target.openingRadius); ctx.stroke();
+      ctx.beginPath(); ctx.arc(target.radius * .15, 0, target.openingRadius * .55, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,207,120,.35)"; ctx.fill();
+      ctx.strokeStyle = "#ffcf78"; ctx.stroke();
       ctx.restore();
     }
   }
