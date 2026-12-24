@@ -26,6 +26,8 @@
     alignmentMeter: document.getElementById("alignmentMeter"),
     score: document.getElementById("scoreValue"),
     time: document.getElementById("timeValue"),
+    accuracy: document.getElementById("accuracyValue"),
+    elapsed: document.getElementById("elapsedValue"),
     beamAlignment: document.getElementById("beamAlignmentValue"),
     beamError: document.getElementById("beamErrorValue"),
     targetStatus: document.getElementById("targetStatus"),
@@ -51,6 +53,10 @@
     beamAngleError: 0,
     beamOffsetError: 0,
     levelCompleted: false,
+    elapsed: 0,
+    accuracySamples: [],
+    targetAttempts: 0,
+    successfulTargetHits: 0,
     emitters: [
       { x: 430, y: 250, timer: 0, color: "#5ce1e6" },
       { x: 510, y: 250, timer: 0, color: "#ffb84d" }
@@ -113,6 +119,9 @@
     const angleScore = Math.max(0, 1 - Math.abs(angleDifference) / 30);
     const offsetScore = Math.max(0, 1 - Math.abs(offsetError) / 70);
     state.beamAlignment = Math.round(100 * angleScore * offsetScore);
+    if (state.running && state.accuracySamples.length < 600) {
+      state.accuracySamples.push(state.beamAlignment);
+    }
     state.beamAngleError = angleDifference;
     state.beamOffsetError = offsetError;
     return {
@@ -147,6 +156,10 @@
     state.score = 0;
     state.alignment = 100;
     state.remaining = 60;
+    state.elapsed = 0;
+    state.accuracySamples = [];
+    state.targetAttempts = 0;
+    state.successfulTargetHits = 0;
     state.items = [];
     state.particles = [];
     state.collimatorNodes.forEach((node, index) => { node.active = true; if (index === 0) { node.x = 330; node.y = 300; } else { node.x = 630; node.y = 300; } });
@@ -179,13 +192,32 @@
   function finish(levelCompleted = false) {
     state.running = false;
     const grade = state.score >= 1800 ? "OPTIMAL" : state.score >= 900 ? "ACCEPTABLE" : "RECALIBRATION REQUIRED";
+    const accuracy = calculateAccuracy();
+    const elapsed = state.elapsed;
+    const feedback = performanceFeedback(levelCompleted, accuracy);
     startOverlay.querySelector("h2").textContent = levelCompleted ? "Level complete." : "Run complete.";
-    startOverlay.querySelector("p:not(.eyebrow)").textContent = levelCompleted
-      ? `All targets activated — score ${state.score}.`
-      : `${grade} — score ${state.score}.`;
+    document.getElementById("resultSummary").textContent = levelCompleted
+      ? `${grade} — ${state.score} points — ${accuracy}% accuracy — ${elapsed.toFixed(1)}s`
+      : `${grade} — ${state.score} points — ${accuracy}% accuracy — ${elapsed.toFixed(1)}s`;
+    document.getElementById("performanceFeedback").textContent = feedback;
     startButton.textContent = "RUN AGAIN";
     startOverlay.classList.remove("hidden");
     ui.status.textContent = levelCompleted ? "LEVEL COMPLETE" : "SEQUENCE COMPLETE";
+  }
+
+  function calculateAccuracy() {
+    if (state.accuracySamples.length) {
+      const average = state.accuracySamples.reduce((sum, value) => sum + value, 0) / state.accuracySamples.length;
+      return Math.round(average);
+    }
+    return state.targetAttempts ? Math.round(state.successfulTargetHits / state.targetAttempts * 100) : Math.round(state.beamAlignment);
+  }
+
+  function performanceFeedback(levelCompleted, accuracy) {
+    if (levelCompleted && accuracy >= 85) return "Excellent control: precise beam alignment and efficient target activation.";
+    if (levelCompleted) return "Level complete: improve node positioning to reduce beam-angle error.";
+    if (accuracy >= 70) return "Good foundation: refine alignment before entering target apertures.";
+    return "Practice alignment: reduce angle and lateral offset, then retry the targets.";
   }
 
   function checkLevelCompletion() {
@@ -345,7 +377,10 @@
         if (target.active && !target.activated && target.hitCooldown <= 0) {
           if (state.beamAlignment < 70) {
             target.hitCooldown = .28;
+            state.targetAttempts++;
           } else {
+            state.targetAttempts++;
+            state.successfulTargetHits++;
             target.hits++;
             target.hitCooldown = .28;
             state.score += 250;
@@ -382,6 +417,7 @@
   }
 
   function update(dt) {
+    state.elapsed += dt;
     state.remaining -= dt;
     if (state.remaining <= 0) {
       state.remaining = 0;
@@ -841,6 +877,8 @@
     ui.alignmentMeter.style.background = state.alignment > 60 ? "#5ce1e6" : state.alignment > 25 ? "#ffb84d" : "#ff5c63";
     ui.score.textContent = String(state.score).padStart(4, "0");
     ui.time.textContent = state.remaining.toFixed(1);
+    if (ui.accuracy) ui.accuracy.textContent = `${calculateAccuracy()}%`;
+    if (ui.elapsed) ui.elapsed.textContent = `${state.elapsed.toFixed(1)}s`;
     if (ui.beamAlignment) ui.beamAlignment.textContent = `${state.beamAlignment}%`;
     if (ui.beamError) {
       const offset = Number.isFinite(state.beamOffsetError) ? state.beamOffsetError.toFixed(1) : "—";

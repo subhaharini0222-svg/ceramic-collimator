@@ -35,6 +35,14 @@
           <span>TIME</span>
           <strong id="timeValue">60.0</strong>
         </div>
+        <div class="stat">
+          <span>ACCURACY</span>
+          <strong id="accuracyValue">100%</strong>
+        </div>
+        <div class="stat">
+          <span>ELAPSED</span>
+          <strong id="elapsedValue">0.0s</strong>
+        </div>
         <div class="stat beam-stat">
           <span>BEAM ALIGNMENT</span>
           <strong id="beamAlignmentValue">100%</strong>
@@ -112,7 +120,8 @@
           <div class="overlay-card">
             <p class="eyebrow">CALIBRATION SEQUENCE</p>
             <h2>Align the beam.</h2>
-            <p>Move the G1709 carriage to collect photon cores. Avoid fractures and contamination.</p>
+            <p id="resultSummary">Move the G1709 carriage to collect photon cores. Avoid fractures and contamination.</p>
+            <p id="performanceFeedback" class="performance-feedback"></p>
             <div class="controls">
               <span>MOVE <kbd>WASD</kbd> / <kbd>ARROWS</kbd></span>
               <span>RAYS <kbd>[ ]</kbd> DIRECTION</span>
