@@ -8,6 +8,15 @@
   const startButton = document.getElementById("startButton");
   const resumeButton = document.getElementById("resumeButton");
   const soundButton = document.getElementById("soundButton");
+  const mainMenu = document.getElementById("mainMenu");
+  const menuPlay = document.getElementById("menuPlay");
+  const menuInstructions = document.getElementById("menuInstructions");
+  const menuSettings = document.getElementById("menuSettings");
+  const menuExit = document.getElementById("menuExit");
+  const instructionsPanel = document.getElementById("instructionsPanel");
+  const settingsPanel = document.getElementById("settingsPanel");
+  const menuSoundButton = document.getElementById("menuSoundButton");
+  const exitNotice = document.getElementById("exitNotice");
 
   const ui = {
     alignment: document.getElementById("alignmentValue"),
@@ -268,11 +277,6 @@
 
   startButton.addEventListener("click", startGame);
   resumeButton.addEventListener("click", togglePause);
-  soundButton.addEventListener("click", () => {
-    state.sound = !state.sound;
-    soundButton.textContent = state.sound ? "SND ON" : "SND OFF";
-    soundButton.setAttribute("aria-pressed", String(state.sound));
-  });
 
   window.addEventListener("keydown", e => {
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
@@ -301,11 +305,53 @@
     reset();
     state.running = true;
     state.paused = false;
+    mainMenu.classList.add("hidden");
     startOverlay.classList.add("hidden");
     pauseOverlay.classList.add("hidden");
     ui.status.textContent = "CALIBRATION ACTIVE";
     state.lastTime = performance.now();
   }
+
+  function showMenu() {
+    mainMenu.classList.remove("hidden");
+    document.querySelectorAll(".menu-panel").forEach(panel => panel.classList.add("hidden"));
+    document.querySelector(".main-menu").classList.remove("hidden");
+  }
+
+  function showMenuPanel(panel) {
+    document.querySelector(".main-menu").classList.add("hidden");
+    panel.classList.remove("hidden");
+  }
+
+  menuPlay.addEventListener("click", startGame);
+  menuInstructions.addEventListener("click", () => showMenuPanel(instructionsPanel));
+  menuSettings.addEventListener("click", () => showMenuPanel(settingsPanel));
+  document.querySelectorAll(".menu-back").forEach(button => button.addEventListener("click", showMenu));
+  menuExit.addEventListener("click", () => {
+    exitNotice.textContent = "Return to the browser to close the application.";
+    try {
+      window.close();
+      setTimeout(() => {
+        if (!window.closed) exitNotice.textContent = "Exit blocked by browser security. Close this tab manually.";
+      }, 150);
+    } catch (_) {
+      exitNotice.textContent = "Close this browser tab to exit.";
+    }
+  });
+  menuSoundButton.addEventListener("click", () => {
+    state.sound = !state.sound;
+    menuSoundButton.textContent = state.sound ? "ON" : "OFF";
+    menuSoundButton.setAttribute("aria-pressed", String(state.sound));
+    soundButton.textContent = state.sound ? "SND ON" : "SND OFF";
+    soundButton.setAttribute("aria-pressed", String(state.sound));
+  });
+  soundButton.addEventListener("click", () => {
+    state.sound = !state.sound;
+    menuSoundButton.textContent = state.sound ? "ON" : "OFF";
+    menuSoundButton.setAttribute("aria-pressed", String(state.sound));
+    soundButton.textContent = state.sound ? "SND ON" : "SND OFF";
+    soundButton.setAttribute("aria-pressed", String(state.sound));
+  });
 
   draw();
   updateUi();

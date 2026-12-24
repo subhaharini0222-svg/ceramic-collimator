@@ -43,7 +43,48 @@
 
       <div class="stage-wrap">
         <canvas id="gameCanvas" width="960" height="540" aria-label="G1709 collimator game"></canvas>
-        <div id="startOverlay" class="overlay">
+        <div id="mainMenu" class="overlay menu-overlay">
+          <section class="main-menu" aria-label="Main menu">
+            <div class="menu-brand">
+              <div class="menu-sigil" aria-hidden="true">G1709</div>
+              <p class="eyebrow">CERAMIC OPTICS LAB // TRAINING SYSTEM</p>
+              <h2>CERAMIC COLLIMATOR</h2>
+              <p class="menu-subtitle">Beam Alignment Simulator</p>
+            </div>
+            <nav class="menu-actions" aria-label="Game menu">
+              <button id="menuPlay" class="menu-button primary" type="button"><span>01</span>Play</button>
+              <button id="menuInstructions" class="menu-button" type="button"><span>02</span>Instructions</button>
+              <button id="menuSettings" class="menu-button" type="button"><span>03</span>Settings</button>
+              <button id="menuExit" class="menu-button exit" type="button"><span>04</span>Exit</button>
+            </nav>
+            <p id="exitNotice" class="exit-notice" role="status" aria-live="polite"></p>
+          </section>
+
+          <section id="instructionsPanel" class="menu-panel hidden" aria-labelledby="instructionsTitle">
+            <p class="eyebrow">OPERATOR GUIDE</p>
+            <h2 id="instructionsTitle">Instructions</h2>
+            <ul>
+              <li><b>Move:</b> use WASD or the arrow keys.</li>
+              <li><b>Touch:</b> drag directly on the game area.</li>
+              <li><b>Collect:</b> cyan photon cores to add score and alignment.</li>
+              <li><b>Avoid:</b> amber fractures and red contamination.</li>
+              <li><b>Pause:</b> press P.</li>
+            </ul>
+            <button class="menu-back" type="button">Back to menu</button>
+          </section>
+
+          <section id="settingsPanel" class="menu-panel hidden" aria-labelledby="settingsTitle">
+            <p class="eyebrow">SYSTEM CONFIGURATION</p>
+            <h2 id="settingsTitle">Settings</h2>
+            <div class="setting-row">
+              <span>Sound effects</span>
+              <button id="menuSoundButton" class="toggle-button" type="button" aria-pressed="true">ON</button>
+            </div>
+            <button class="menu-back" type="button">Back to menu</button>
+          </section>
+        </div>
+
+        <div id="startOverlay" class="overlay hidden">
           <div class="overlay-card">
             <p class="eyebrow">CALIBRATION SEQUENCE</p>
             <h2>Align the beam.</h2>
