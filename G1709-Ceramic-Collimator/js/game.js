@@ -26,6 +26,8 @@
     alignmentMeter: document.getElementById("alignmentMeter"),
     score: document.getElementById("scoreValue"),
     time: document.getElementById("timeValue"),
+    beamAlignment: document.getElementById("beamAlignmentValue"),
+    beamError: document.getElementById("beamErrorValue"),
     status: document.getElementById("statusText")
   };
 
@@ -42,6 +44,10 @@
     particles: [],
     rayDirection: 0,
     raySpeed: 140,
+    beamDirectionMode: "nodes",
+    beamAlignment: 100,
+    beamAngleError: 0,
+    beamOffsetError: 0,
     emitters: [
       { x: 430, y: 250, timer: 0, color: "#5ce1e6" },
       { x: 510, y: 250, timer: 0, color: "#ffb84d" }
@@ -71,6 +77,51 @@
 
   function random(min, max) { return min + Math.random() * (max - min); }
 
+  function normalizeAngleDegrees(angle) {
+    let normalized = ((angle + 180) % 360 + 360) % 360 - 180;
+    return normalized;
+  }
+
+  function calculateBeam() {
+    const [source, aperture] = state.collimatorNodes;
+    const dx = aperture.x - source.x;
+    const dy = aperture.y - source.y;
+    const nodeDistance = Math.hypot(dx, dy);
+    if (nodeDistance < 1) {
+      state.beamAlignment = 0;
+      state.beamAngleError = 180;
+      state.beamOffsetError = Infinity;
+      return { angle: state.rayDirection * Math.PI / 180, perpendicularX: 0, perpendicularY: -1, nodeDistance: 0 };
+    }
+
+    const nodeAngle = Math.atan2(dy, dx);
+    const beamAngle = state.rayDirection * Math.PI / 180;
+    const beamDirectionX = Math.cos(beamAngle);
+    const beamDirectionY = Math.sin(beamAngle);
+    const nodeDirectionX = dx / nodeDistance;
+    const nodeDirectionY = dy / nodeDistance;
+    const angleDifference = normalizeAngleDegrees((beamAngle - nodeAngle) * 180 / Math.PI);
+
+    // Signed lateral error of the aperture from the beam line through the source.
+    const offsetError = dx * beamDirectionY - dy * beamDirectionX;
+    const perpendicularUnitX = -beamDirectionY;
+    const perpendicularUnitY = beamDirectionX;
+    const angleScore = Math.max(0, 1 - Math.abs(angleDifference) / 30);
+    const offsetScore = Math.max(0, 1 - Math.abs(offsetError) / 70);
+    state.beamAlignment = Math.round(100 * angleScore * offsetScore);
+    state.beamAngleError = angleDifference;
+    state.beamOffsetError = offsetError;
+    return {
+      angle: beamAngle,
+      perpendicularX: perpendicularUnitX,
+      perpendicularY: perpendicularUnitY,
+      nodeDistance,
+      nodeDirectionX,
+      nodeDirectionY,
+      nodeAngle
+    };
+  }
+
   function beep(frequency, duration, volume = .035) {
     if (!state.sound) return;
     try {
@@ -97,6 +148,7 @@
     state.collimatorNodes.forEach((node, index) => { node.active = true; if (index === 0) { node.x = 330; node.y = 300; } else { node.x = 630; node.y = 300; } });
     state.selectedNode = 0;
     state.adjustMode = false;
+    state.rayDirection = 0;
     state.targets.forEach(target => { target.active = false; });
     state.interactionObjects.forEach(object => { object.activated = false; });
     state.spawnTimer = 0;
@@ -142,39 +194,29 @@
   }
 
   function emitParticles(dt) {
-    const angle = state.rayDirection * Math.PI / 180;
-    const perpendicularX = Math.cos(angle + Math.PI / 2);
-    const perpendicularY = Math.sin(angle + Math.PI / 2);
-    const rayEmitters = [
-      { node: state.collimatorNodes[0], direction: angle },
-      { node: state.collimatorNodes[1], direction: angle + Math.PI }
-    ];
-    for (let emitterIndex = 0; emitterIndex < rayEmitters.length; emitterIndex++) {
-      const emitter = rayEmitters[emitterIndex];
-      const timerEmitter = state.emitters[emitterIndex];
-      timerEmitter.timer -= dt;
-      if (timerEmitter.timer <= 0) {
-        for (let lane = -2; lane <= 2; lane++) {
-          const offset = lane * 7;
-          const spread = random(-.018, .018);
-          const sourceX = emitter.node.x;
-          const sourceY = emitter.node.y;
-          state.particles.push({
-            x: sourceX + perpendicularX * offset,
-            y: sourceY + perpendicularY * offset,
-            prevX: sourceX + perpendicularX * offset,
-            prevY: sourceY + perpendicularY * offset,
-            vx: Math.cos(emitter.direction + spread) * state.raySpeed,
-            vy: Math.sin(emitter.direction + spread) * state.raySpeed,
-            life: random(1.8, 2.6),
-            maxLife: 2.6,
-            color: emitter.node.ceramic === "#d9aa83" ? "#5ce1e6" : "#ffb84d",
-            size: lane === 0 ? 3 : 2,
-            type: "ray"
-          });
-        }
-        timerEmitter.timer = random(.075, .12);
+    const beam = calculateBeam();
+    const source = state.collimatorNodes[0];
+    const timerEmitter = state.emitters[0];
+    timerEmitter.timer -= dt;
+    if (timerEmitter.timer <= 0) {
+      for (let lane = -2; lane <= 2; lane++) {
+        const offset = lane * 7;
+        const spread = random(-.018, .018);
+        state.particles.push({
+          x: source.x + beam.perpendicularX * offset,
+          y: source.y + beam.perpendicularY * offset,
+          prevX: source.x + beam.perpendicularX * offset,
+          prevY: source.y + beam.perpendicularY * offset,
+          vx: Math.cos(beam.angle + spread) * state.raySpeed,
+          vy: Math.sin(beam.angle + spread) * state.raySpeed,
+          life: random(1.8, 2.6),
+          maxLife: 2.6,
+          color: lane === 0 ? "#5ce1e6" : "#79dfe0",
+          size: lane === 0 ? 3 : 2,
+          type: "ray"
+        });
       }
+      timerEmitter.timer = random(.075, .12);
     }
   }
 
@@ -610,6 +652,11 @@
     ui.alignmentMeter.style.background = state.alignment > 60 ? "#5ce1e6" : state.alignment > 25 ? "#ffb84d" : "#ff5c63";
     ui.score.textContent = String(state.score).padStart(4, "0");
     ui.time.textContent = state.remaining.toFixed(1);
+    if (ui.beamAlignment) ui.beamAlignment.textContent = `${state.beamAlignment}%`;
+    if (ui.beamError) {
+      const offset = Number.isFinite(state.beamOffsetError) ? state.beamOffsetError.toFixed(1) : "—";
+      ui.beamError.textContent = `ANGLE ${state.beamAngleError.toFixed(1)}° // OFFSET ${offset}`;
+    }
   }
 
   function loop(now) {
@@ -664,6 +711,8 @@
           state.collimatorNodes[1].y - state.collimatorNodes[0].y,
           state.collimatorNodes[1].x - state.collimatorNodes[0].x
         ) * 180 / Math.PI;
+        rayDirectionInput.value = String(Math.round(state.rayDirection));
+        rayDirectionValue.textContent = `${Math.round(state.rayDirection)}°`;
       }
     }
     if (key === "[") {
