@@ -296,6 +296,97 @@ Implement reliable collision detection between beams, objects, obstacles and tar
     }
   }
 
+  function segmentAabbHit(ax, ay, bx, by, rect) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    let near = 0;
+    let far = 1;
+    const slabs = [
+      [dx, ax - rect.x, rect.x - ax],
+      [dy, ay - rect.y, rect.y - ay]
+    ];
+    for (let i = 0; i < 2; i++) {
+      const axis = i === 0 ? dx : dy;
+      const min = i === 0 ? rect.x : rect.y;
+      const max = i === 0 ? rect.x + rect.width : rect.y + rect.height;
+      const start = i === 0 ? ax : ay;
+      if (Math.abs(axis) < 1e-8) {
+        if (start < min || start > max) return false;
+      } else {
+        let t1 = (min - start) / axis;
+        let t2 = (max - start) / axis;
+        if (t1 > t2) [t1, t2] = [t2, t1];
+        near = Math.max(near, t1);
+        far = Math.min(far, t2);
+        if (near > far) return false;
+      }
+    }
+    return near <= far;
+  }
+
+  function segmentCircleHit(ax, ay, bx, by, cx, cy, radius) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lengthSq = dx * dx + dy * dy;
+    if (lengthSq < 1e-8) return Math.hypot(ax - cx, ay - cy) <= radius;
+    const t = Math.max(0, Math.min(1, ((cx - ax) * dx + (cy - ay) * dy) / lengthSq));
+    const x = ax + dx * t;
+    const y = ay + dy * t;
+    return (x - cx) ** 2 + (y - cy) ** 2 <= radius * radius;
+  }
+
+  function apertureSegmentHit(ax, ay, bx, by, target) {
+    const nx = Math.cos(target.orientation);
+    const ny = Math.sin(target.orientation);
+    const tx = -ny;
+    const ty = nx;
+    const segmentDx = bx - ax;
+    const segmentDy = by - ay;
+    const denominator = segmentDx * nx + segmentDy * ny;
+    if (Math.abs(denominator) < 1e-8) return false;
+    const t = ((target.x - ax) * nx + (target.y - ay) * ny) / denominator;
+    if (t < 0 || t > 1) return false;
+    const x = ax + segmentDx * t;
+    const y = ay + segmentDy * t;
+    const lateral = (x - target.x) * tx + (y - target.y) * ty;
+    const speed = Math.hypot(segmentDx, segmentDy);
+    const movingToward = speed > 0 ? (segmentDx * nx + segmentDy * ny) / speed : 0;
+    return Math.abs(lateral) <= target.openingRadius && movingToward > .55;
+  }
+
+  function beamSegmentCollision(part, ax, ay, bx, by) {
+    for (const target of state.targets) {
+      if (apertureSegmentHit(ax, ay, bx, by, target)) {
+        if (target.active && target.hitCooldown <= 0) {
+          target.hits++;
+          target.hitCooldown = .28;
+          state.score += 250;
+          state.alignment = Math.min(100, state.alignment + 8);
+          burst(target.x, target.y, "#ffb84d");
+          beep(780, .1);
+          if (target.hits >= 2) {
+            target.active = false;
+            target.hits = 0;
+          }
+        }
+        return false; // Opening passes rays through the target.
+      }
+      if (segmentCircleHit(ax, ay, bx, by, target.x, target.y, target.radius)) return true;
+    }
+
+    for (const obstacle of state.obstacles) {
+      if (segmentAabbHit(ax, ay, bx, by, obstacle)) return true;
+    }
+    for (const object of state.interactionObjects) {
+      if (segmentCircleHit(ax, ay, bx, by, object.x, object.y, object.radius)) return true;
+    }
+    for (const node of state.collimatorNodes) {
+      if (Math.hypot(ax - node.x, ay - node.y) < node.radius + 8) continue;
+      if (segmentCircleHit(ax, ay, bx, by, node.x, node.y, node.radius + 8)) return true;
+    }
+    return false;
+  }
+
   function update(dt) {
     state.remaining -= dt;
     if (state.remaining <= 0) {
@@ -329,7 +420,7 @@ Implement reliable collision detection between beams, objects, obstacles and tar
         target.active = true;
       }
     }
-    detectBeamTargetHits(dt);
+    for (const target of state.targets) target.hitCooldown = Math.max(0, target.hitCooldown - dt);
 
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0) {
@@ -369,7 +460,12 @@ Implement reliable collision detection between beams, objects, obstacles and tar
       part.x += part.vx * dt;
       part.y += part.vy * dt;
       part.life -= dt;
-      if (part.life <= 0) state.particles.splice(i, 1);
+      if (part.type === "ray" && beamSegmentCollision(part, part.prevX, part.prevY, part.x, part.y)) {
+        burst(part.x, part.y, part.color);
+        state.particles.splice(i, 1);
+      } else if (part.life <= 0) {
+        state.particles.splice(i, 1);
+      }
     }
   }
 
