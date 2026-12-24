@@ -48,6 +48,16 @@
     particles: [],
     rayDirection: 0,
     raySpeed: 140,
+    fogPhase: 0,
+    ambientMotes: Array.from({ length: 34 }, (_, index) => ({
+      x: (index * 97) % VIEW_WIDTH,
+      y: 80 + (index * 53) % 390,
+      radius: 1 + (index % 3) * .55,
+      speed: 5 + (index % 7) * 2,
+      drift: (index % 5) * .6,
+      color: index % 4 === 0 ? "#ffcf78" : "#5ce1e6",
+      phase: index * .73
+    })),
     beamDirectionMode: "nodes",
     beamAlignment: 100,
     beamAngleError: 0,
@@ -496,6 +506,17 @@
   }
 
   function update(dt) {
+    state.fogPhase += dt;
+    for (const mote of state.ambientMotes) {
+      mote.y -= mote.speed * dt;
+      mote.x += Math.sin(state.elapsed * .35 + mote.phase) * mote.drift * dt;
+      if (mote.y < 55) {
+        mote.y = 470;
+        mote.x = random(70, 890);
+      }
+      if (mote.x < 45) mote.x = 915;
+      if (mote.x > 915) mote.x = 45;
+    }
     state.elapsed += dt;
     state.remaining -= dt;
     if (state.remaining <= 0) {
@@ -577,6 +598,37 @@
         state.particles.splice(i, 1);
       }
     }
+  }
+
+  function drawFogAndMotes() {
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    for (let band = 0; band < 3; band++) {
+      const y = 130 + band * 145 + Math.sin(state.fogPhase * (.18 + band * .025) + band) * 18;
+      const x = ((state.fogPhase * (9 + band * 3)) % 230) - 115;
+      const gradient = ctx.createRadialGradient(480 + x, y, 20, 480 + x, y, 260);
+      gradient.addColorStop(0, "rgba(190,210,205,.075)");
+      gradient.addColorStop(.55, "rgba(150,170,165,.035)");
+      gradient.addColorStop(1, "rgba(150,170,165,0)");
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.ellipse(480 + x, y, 260, 38 + band * 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (const mote of state.ambientMotes) {
+      const shimmer = .45 + Math.sin(state.elapsed * 2.2 + mote.phase) * .25;
+      ctx.fillStyle = mote.color;
+      ctx.globalAlpha = Math.max(.08, shimmer);
+      ctx.shadowColor = mote.color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(mote.x, mote.y, mote.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+    ctx.restore();
   }
 
   function drawBackground() {
@@ -756,6 +808,33 @@
     ctx.shadowColor = "#ffb84d"; ctx.shadowBlur = 18;
     ctx.beginPath(); ctx.ellipse(x, y - 27, 5, 13, 0, 0, Math.PI * 2); ctx.fill();
     ctx.shadowBlur = 0;
+  }
+
+  function drawEnvironmentalLighting() {
+    const time = performance.now() * .001;
+    const flickerA = .82 + Math.sin(time * 7.3) * .08 + Math.sin(time * 13.1) * .04;
+    const flickerB = .78 + Math.sin(time * 5.8 + 1.4) * .09;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    for (const light of [
+      { x: 54, y: 180, flicker: flickerA },
+      { x: VIEW_WIDTH - 54, y: 180, flicker: flickerB }
+    ]) {
+      const gradient = ctx.createRadialGradient(light.x, light.y, 4, light.x, light.y, 180);
+      gradient.addColorStop(0, `rgba(255,195,95,${.28 * light.flicker})`);
+      gradient.addColorStop(.5, `rgba(255,154,62,${.1 * light.flicker})`);
+      gradient.addColorStop(1, "rgba(255,154,62,0)");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(light.x - 180, light.y - 180, 360, 360);
+    }
+
+    const kilnGlow = ctx.createRadialGradient(480, 335, 10, 480, 335, 150);
+    kilnGlow.addColorStop(0, `rgba(255,190,90,${.22 * flickerA})`);
+    kilnGlow.addColorStop(1, "rgba(255,90,35,0)");
+    ctx.fillStyle = kilnGlow;
+    ctx.fillRect(330, 185, 300, 300);
+    ctx.restore();
   }
 
   function drawThermalCracks() {
@@ -958,6 +1037,8 @@
 
   function draw() {
     drawBackground();
+    drawEnvironmentalLighting();
+    drawFogAndMotes();
     drawThermalCracks();
     drawCollimatorNodes();
     drawTargets();
