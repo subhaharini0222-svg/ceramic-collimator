@@ -172,21 +172,133 @@
   }
 
   function drawBackground() {
-    ctx.fillStyle = "#070d19";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.strokeStyle = "rgba(92,225,230,.055)";
-    ctx.lineWidth = 1;
-    for (let x = 0; x < canvas.width; x += 48) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
-    }
-    for (let y = 0; y < canvas.height; y += 48) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+    const horizon = 385;
+    const flicker = 0.94 + Math.sin(performance.now() * .004) * .04;
+
+    // Recessed chamber walls
+    ctx.fillStyle = "#171923";
+    ctx.fillRect(0, 0, canvas.width, horizon);
+    ctx.fillStyle = "#29241f";
+    ctx.beginPath();
+    ctx.moveTo(62, 50); ctx.lineTo(898, 50); ctx.lineTo(830, horizon); ctx.lineTo(130, horizon); ctx.closePath();
+    ctx.fill();
+
+    // Left and right masonry walls
+    ctx.fillStyle = "#34302b";
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(62, 50); ctx.lineTo(130, horizon); ctx.lineTo(0, canvas.height); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#2b2927";
+    ctx.beginPath(); ctx.moveTo(canvas.width, 0); ctx.lineTo(898, 50); ctx.lineTo(830, horizon); ctx.lineTo(canvas.width, canvas.height); ctx.closePath(); ctx.fill();
+
+    // Brick courses and mortar
+    ctx.strokeStyle = "rgba(10,8,8,.38)";
+    ctx.lineWidth = 2;
+    for (let y = 78; y < horizon; y += 38) {
+      ctx.beginPath(); ctx.moveTo(62 + (y - 78) * .18, y); ctx.lineTo(898 - (y - 78) * .18, y); ctx.stroke();
+      const offset = ((y / 38) % 2) * 34;
+      for (let x = 90 + offset; x < 850; x += 68) {
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - (y - 78) * .035, y + 38); ctx.stroke();
+      }
     }
 
-    ctx.strokeStyle = "rgba(92,225,230,.28)";
-    ctx.setLineDash([8, 12]);
-    ctx.beginPath(); ctx.moveTo(40, 270); ctx.lineTo(940, 270); ctx.stroke();
-    ctx.setLineDash([]);
+    // Kiln doorway, arch and hot inner glow
+    ctx.save();
+    ctx.translate(480, 380);
+    ctx.fillStyle = "#100d0d";
+    ctx.beginPath();
+    ctx.moveTo(-86, 0); ctx.lineTo(-86, -112);
+    ctx.bezierCurveTo(-86, -220, 86, -220, 86, -112);
+    ctx.lineTo(86, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#6a3522";
+    ctx.beginPath();
+    ctx.moveTo(-68, 0); ctx.lineTo(-68, -108);
+    ctx.bezierCurveTo(-68, -188, 68, -188, 68, -108);
+    ctx.lineTo(68, 0); ctx.closePath(); ctx.fill();
+    const glow = ctx.createRadialGradient(0, -74, 8, 0, -74, 85);
+    glow.addColorStop(0, `rgba(255,205,112,${.85 * flicker})`);
+    glow.addColorStop(.45, "rgba(235,104,48,.55)");
+    glow.addColorStop(1, "rgba(76,31,22,.15)");
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(0, -72, 82, Math.PI, 0); ctx.lineTo(68, 0); ctx.lineTo(-68,0); ctx.closePath(); ctx.fill();
+    ctx.restore();
+
+    // Stone/tile floor
+    const floor = ctx.createLinearGradient(0, horizon, 0, canvas.height);
+    floor.addColorStop(0, "#51463b");
+    floor.addColorStop(1, "#242126");
+    ctx.fillStyle = floor;
+    ctx.beginPath(); ctx.moveTo(130, horizon); ctx.lineTo(830, horizon); ctx.lineTo(canvas.width, canvas.height); ctx.lineTo(0, canvas.height); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(20,17,18,.5)";
+    ctx.lineWidth = 2;
+    for (let y = horizon + 22; y < canvas.height; y += 38) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+    }
+    for (let x = -80; x < canvas.width + 80; x += 92) {
+      ctx.beginPath(); ctx.moveTo(480 + (x - 480) * .22, horizon); ctx.lineTo(x, canvas.height); ctx.stroke();
+    }
+
+    // Ceramic decoration: shelves and vessels
+    ctx.fillStyle = "#17131a";
+    ctx.fillRect(100, 238, 205, 12);
+    ctx.fillRect(655, 238, 205, 12);
+    drawPot(145, 238, 30, "#b56a3d", "#d69b68");
+    drawPot(205, 238, 23, "#667c75", "#9daf9d");
+    drawVase(260, 238, 20, "#aeb0a5", "#d2d0c2");
+    drawPot(700, 238, 26, "#8d5a43", "#c47b58");
+    drawVase(765, 238, 22, "#c0a66b", "#d8c58c");
+    drawPot(825, 238, 18, "#6f7f8d", "#9aaab5");
+
+    // Glowing wall sconces
+    drawSconce(48, 155);
+    drawSconce(912, 155);
+
+    // Warm pools of light
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const leftLight = ctx.createRadialGradient(48, 155, 4, 48, 155, 150);
+    leftLight.addColorStop(0, `rgba(255,184,77,${.38 * flicker})`);
+    leftLight.addColorStop(1, "rgba(255,184,77,0)");
+    ctx.fillStyle = leftLight; ctx.fillRect(0, 0, 200, 310);
+    const rightLight = ctx.createRadialGradient(912, 155, 4, 912, 155, 150);
+    rightLight.addColorStop(0, `rgba(255,184,77,${.38 * flicker})`);
+    rightLight.addColorStop(1, "rgba(255,184,77,0)");
+    ctx.fillStyle = rightLight; ctx.fillRect(760, 0, 200, 310);
+    ctx.restore();
+  }
+
+  function drawPot(x, baseY, radius, fill, rim) {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.moveTo(x - radius * .72, baseY);
+    ctx.bezierCurveTo(x - radius, baseY - radius * 1.1, x - radius * .7, baseY - radius * 1.8, x - radius * .42, baseY - radius * 1.9);
+    ctx.lineTo(x + radius * .42, baseY - radius * 1.9);
+    ctx.bezierCurveTo(x + radius * .7, baseY - radius * 1.1, x + radius, baseY - radius * 1.1, x + radius * .72, baseY);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = rim;
+    ctx.fillRect(x - radius * .48, baseY - radius * 2.03, radius * .96, radius * .18);
+  }
+
+  function drawVase(x, baseY, radius, fill, rim) {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.moveTo(x - radius * .45, baseY);
+    ctx.bezierCurveTo(x - radius, baseY - radius * .7, x - radius * .55, baseY - radius * 1.75, x - radius * .22, baseY - radius * 2.15);
+    ctx.lineTo(x + radius * .22, baseY - radius * 2.15);
+    ctx.bezierCurveTo(x + radius * .55, baseY - radius * 1.75, x + radius, baseY - radius * .7, x + radius * .45, baseY);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = rim;
+    ctx.fillRect(x - radius * .3, baseY - radius * 2.22, radius * .6, radius * .16);
+  }
+
+  function drawSconce(x, y) {
+    ctx.fillStyle = "#17141a";
+    ctx.fillRect(x - 5, y - 28, 10, 58);
+    ctx.strokeStyle = "#9a7043";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x, y - 32, 15, Math.PI, 0); ctx.stroke();
+    ctx.fillStyle = "#ffcf78";
+    ctx.shadowColor = "#ffb84d"; ctx.shadowBlur = 18;
+    ctx.beginPath(); ctx.ellipse(x, y - 27, 5, 13, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
   }
 
   function drawPlayer(p) {
