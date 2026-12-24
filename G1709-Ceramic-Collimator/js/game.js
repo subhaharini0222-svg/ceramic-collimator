@@ -28,6 +28,8 @@
     time: document.getElementById("timeValue"),
     beamAlignment: document.getElementById("beamAlignmentValue"),
     beamError: document.getElementById("beamErrorValue"),
+    targetStatus: document.getElementById("targetStatus"),
+    levelChallenge: document.getElementById("levelChallenge"),
     status: document.getElementById("statusText")
   };
 
@@ -48,6 +50,7 @@
     beamAlignment: 100,
     beamAngleError: 0,
     beamOffsetError: 0,
+    levelCompleted: false,
     emitters: [
       { x: 430, y: 250, timer: 0, color: "#5ce1e6" },
       { x: 510, y: 250, timer: 0, color: "#ffb84d" }
@@ -60,8 +63,8 @@
     adjustMode: false,
     layoutMode: "beginner",
     targets: [
-      { x: 760, y: 300, radius: 30, openingRadius: 22, active: true, hits: 0, hitCooldown: 0, orientation: 0, label: "TARGET 1" },
-      { x: 850, y: 300, radius: 30, openingRadius: 22, active: true, hits: 0, hitCooldown: 0, orientation: Math.PI, label: "TARGET 2" }
+      { x: 760, y: 300, radius: 30, openingRadius: 22, active: true, activated: false, requiredHits: 2, hits: 0, hitCooldown: 0, orientation: 0, label: "TARGET 1" },
+      { x: 850, y: 300, radius: 30, openingRadius: 22, active: true, activated: false, requiredHits: 2, hits: 0, hitCooldown: 0, orientation: 0, label: "TARGET 2" }
     ],
     obstacles: [
       { x: 390, y: 410, width: 70, height: 30, type: "kiln-baffle" },
@@ -150,11 +153,12 @@
     state.selectedNode = 0;
     state.adjustMode = false;
     state.rayDirection = 0;
-    state.targets.forEach(target => { target.active = true; });
+    state.targets.forEach(target => { target.active = true; target.activated = false; target.hits = 0; target.hitCooldown = 0; });
+    state.levelCompleted = false;
     if (state.layoutMode === "beginner") {
       state.obstacles = [];
       state.targets[0].x = 760; state.targets[0].y = 300; state.targets[0].orientation = 0;
-      state.targets[1].x = 850; state.targets[1].y = 300; state.targets[1].orientation = Math.PI;
+      state.targets[1].x = 850; state.targets[1].y = 300; state.targets[1].orientation = 0;
     } else {
       state.obstacles = [
         { x: 390, y: 410, width: 70, height: 30, type: "kiln-baffle" },
@@ -162,7 +166,7 @@
         { x: 700, y: 270, width: 55, height: 55, type: "ceramic-crate" }
       ];
       state.targets[0].x = 760; state.targets[0].y = 330; state.targets[0].orientation = 0;
-      state.targets[1].x = 850; state.targets[1].y = 190; state.targets[1].orientation = Math.PI / 2;
+      state.targets[1].x = 850; state.targets[1].y = 190; state.targets[1].orientation = 0;
     }
     state.interactionObjects.forEach(object => { object.activated = false; });
     state.spawnTimer = 0;
@@ -172,57 +176,24 @@
     state.player.vy = 0;
   }
 
-  function rayHitsTargetOpening(part, target) {
-    if (target.hitCooldown > 0) return false;
-    const dx = target.x - part.x;
-    const dy = target.y - part.y;
-    const distance = Math.hypot(dx, dy);
-    if (distance > target.radius + 8) return false;
-
-    // Decompose the ray direction: radial distance must fit the opening,
-    // and the ray must approach through the target's facing aperture.
-    const speed = Math.hypot(part.vx, part.vy);
-    if (speed < 1) return false;
-    const rayX = part.vx / speed;
-    const rayY = part.vy / speed;
-    const openingNormalX = Math.cos(target.orientation);
-    const openingNormalY = Math.sin(target.orientation);
-    const approach = dx * openingNormalX + dy * openingNormalY;
-    const lateral = Math.abs(-openingNormalY * dx + openingNormalX * dy);
-    const movingToward = rayX * openingNormalX + rayY * openingNormalY;
-
-    return approach > 0 && movingToward > .55 && lateral <= target.openingRadius;
-  }
-
-  function detectBeamTargetHits(dt) {
-    for (const target of state.targets) {
-      target.hitCooldown = Math.max(0, target.hitCooldown - dt);
-      if (!target.active || target.hitCooldown > 0) continue;
-      for (const part of state.particles) {
-        if (part.type !== "ray" || !rayHitsTargetOpening(part, target)) continue;
-        target.hits++;
-        target.hitCooldown = .28;
-        state.score += 250;
-        state.alignment = Math.min(100, state.alignment + 8);
-        burst(target.x, target.y, "#ffb84d");
-        beep(780, .1);
-        if (target.hits >= 2) {
-          target.active = false;
-          target.hits = 0;
-        }
-        break;
-      }
-    }
-  }
-
-  function finish() {
+  function finish(levelCompleted = false) {
     state.running = false;
     const grade = state.score >= 1800 ? "OPTIMAL" : state.score >= 900 ? "ACCEPTABLE" : "RECALIBRATION REQUIRED";
-    startOverlay.querySelector("h2").textContent = "Run complete.";
-    startOverlay.querySelector("p:not(.eyebrow)").textContent = `${grade} — score ${state.score}.`;
+    startOverlay.querySelector("h2").textContent = levelCompleted ? "Level complete." : "Run complete.";
+    startOverlay.querySelector("p:not(.eyebrow)").textContent = levelCompleted
+      ? `All targets activated — score ${state.score}.`
+      : `${grade} — score ${state.score}.`;
     startButton.textContent = "RUN AGAIN";
     startOverlay.classList.remove("hidden");
-    ui.status.textContent = "SEQUENCE COMPLETE";
+    ui.status.textContent = levelCompleted ? "LEVEL COMPLETE" : "SEQUENCE COMPLETE";
+  }
+
+  function checkLevelCompletion() {
+    if (!state.running || state.levelCompleted) return;
+    if (state.targets.length > 0 && state.targets.every(target => target.activated)) {
+      state.levelCompleted = true;
+      finish(true);
+    }
   }
 
   function togglePause() {
@@ -368,24 +339,34 @@
   }
 
   function beamSegmentCollision(part, ax, ay, bx, by) {
+    let passedTargetAperture = false;
     for (const target of state.targets) {
       if (apertureSegmentHit(ax, ay, bx, by, target)) {
-        if (target.active && target.hitCooldown <= 0) {
-          target.hits++;
-          target.hitCooldown = .28;
-          state.score += 250;
-          state.alignment = Math.min(100, state.alignment + 8);
-          burst(target.x, target.y, "#ffb84d");
-          beep(780, .1);
-          if (target.hits >= 2) {
-            target.active = false;
-            target.hits = 0;
+        if (target.active && !target.activated && target.hitCooldown <= 0) {
+          if (state.beamAlignment < 70) {
+            target.hitCooldown = .28;
+          } else {
+            target.hits++;
+            target.hitCooldown = .28;
+            state.score += 250;
+            state.alignment = Math.min(100, state.alignment + 8);
+            burst(target.x, target.y, "#ffb84d");
+            beep(780, .1);
+            if (target.hits >= (target.requiredHits || 2)) {
+              target.activated = true;
+              target.active = true;
+              burst(target.x, target.y, "#5ce1e6");
+              beep(920, .16);
+              checkLevelCompletion();
+            }
           }
         }
-        return false; // Opening passes rays through the target.
+        passedTargetAperture = true;
+        continue;
       }
       if (segmentCircleHit(ax, ay, bx, by, target.x, target.y, target.radius)) return true;
     }
+    if (passedTargetAperture) return false;
 
     for (const obstacle of state.obstacles) {
       if (segmentAabbHit(ax, ay, bx, by, obstacle)) return true;
@@ -706,20 +687,20 @@
       ctx.translate(target.x, target.y);
       ctx.rotate(target.orientation);
       ctx.globalAlpha = target.active ? 1 : .28;
-      ctx.strokeStyle = target.active ? "#ffb84d" : "#8997aa";
-      ctx.fillStyle = "rgba(255,184,77,.12)";
+      ctx.strokeStyle = target.activated ? "#5ce1e6" : (target.active ? "#ffb84d" : "#8997aa");
+      ctx.fillStyle = target.activated ? "rgba(92,225,230,.22)" : "rgba(255,184,77,.12)";
       ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(0, 0, target.radius, -Math.PI / 2, Math.PI / 2); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, -target.openingRadius); ctx.lineTo(target.radius + 10, -target.openingRadius);
       ctx.moveTo(0, target.openingRadius); ctx.lineTo(target.radius + 10, target.openingRadius); ctx.stroke();
       ctx.beginPath(); ctx.arc(target.radius * .15, 0, target.openingRadius * .55, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(255,207,120,.35)"; ctx.fill();
-      ctx.strokeStyle = "#ffcf78"; ctx.stroke();
+      ctx.fillStyle = target.activated ? "rgba(92,225,230,.65)" : "rgba(255,207,120,.35)"; ctx.fill();
+      ctx.strokeStyle = target.activated ? "#dfffff" : "#ffcf78"; ctx.stroke();
       ctx.rotate(-target.orientation);
       ctx.fillStyle = "#fff1bd";
       ctx.font = "700 8px monospace";
       ctx.textAlign = "center";
-      ctx.fillText(target.label || "TARGET", 0, target.radius + 18);
+      ctx.fillText(`${target.label || "TARGET"} ${target.activated ? "ACTIVE" : `${target.hits}/${target.requiredHits}`}`, 0, target.radius + 18);
       ctx.restore();
     }
   }
@@ -864,6 +845,15 @@
     if (ui.beamError) {
       const offset = Number.isFinite(state.beamOffsetError) ? state.beamOffsetError.toFixed(1) : "—";
       ui.beamError.textContent = `ANGLE ${state.beamAngleError.toFixed(1)}° // OFFSET ${offset}`;
+    }
+    if (ui.targetStatus) {
+      const activeCount = state.targets.filter(target => target.activated).length;
+      ui.targetStatus.textContent = `Targets: ${activeCount} / ${state.targets.length} active`;
+    }
+    if (ui.levelChallenge) {
+      ui.levelChallenge.textContent = state.layoutMode === "beginner"
+        ? "Beginner challenge: achieve 70% beam alignment and activate both targets."
+        : "Advanced challenge: maintain alignment and activate both targets.";
     }
   }
 
