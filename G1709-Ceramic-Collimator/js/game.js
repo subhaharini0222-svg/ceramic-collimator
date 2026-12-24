@@ -40,6 +40,28 @@
     spawnTimer: 0,
     items: [],
     particles: [],
+    emitters: [
+      { x: 430, y: 250, timer: 0, color: "#ffb84d", angle: -.15 },
+      { x: 530, y: 250, timer: 0, color: "#5ce1e6", angle: Math.PI + .15 }
+    ],
+    collimatorNodes: [
+      { x: 330, y: 300, radius: 18, active: false },
+      { x: 630, y: 300, radius: 18, active: false },
+      { x: 480, y: 170, radius: 18, active: false }
+    ],
+    targets: [
+      { x: 760, y: 330, radius: 26, active: false },
+      { x: 850, y: 190, radius: 26, active: false }
+    ],
+    obstacles: [
+      { x: 390, y: 410, width: 70, height: 30, type: "kiln-baffle" },
+      { x: 580, y: 410, width: 70, height: 30, type: "kiln-baffle" },
+      { x: 700, y: 270, width: 55, height: 55, type: "ceramic-crate" }
+    ],
+    interactionObjects: [
+      { x: 110, y: 330, radius: 28, label: "NODE CONSOLE", activated: false },
+      { x: 900, y: 330, radius: 28, label: "TARGET CONSOLE", activated: false }
+    ],
     keys: {},
     player: { x: 210, y: 270, vx: 0, vy: 0, radius: 24 }
   };
@@ -69,6 +91,9 @@
     state.remaining = 60;
     state.items = [];
     state.particles = [];
+    state.collimatorNodes.forEach(node => { node.active = false; });
+    state.targets.forEach(target => { target.active = false; });
+    state.interactionObjects.forEach(object => { object.activated = false; });
     state.spawnTimer = 0;
     state.player.x = 210;
     state.player.y = 270;
@@ -107,7 +132,60 @@
 
   function burst(x, y, color) {
     for (let i = 0; i < 12; i++) {
-      state.particles.push({ x, y, vx: random(-120, 120), vy: random(-120, 120), life: random(.3, .65), color });
+      state.particles.push({ x, y, vx: random(-120, 120), vy: random(-120, 120), life: random(.3, .65), maxLife: .65, color, size: random(2, 5) });
+    }
+  }
+
+  function emitParticles(dt) {
+    for (const emitter of state.emitters) {
+      emitter.timer -= dt;
+      if (emitter.timer <= 0) {
+        const spread = random(-.35, .35);
+        const speed = random(35, 85);
+        state.particles.push({
+          x: emitter.x,
+          y: emitter.y,
+          vx: Math.cos(emitter.angle + spread) * speed,
+          vy: Math.sin(emitter.angle + spread) * speed,
+          life: random(.7, 1.3),
+          maxLife: 1.3,
+          color: emitter.color,
+          size: random(1.5, 3.5)
+        });
+        emitter.timer = random(.025, .065);
+      }
+    }
+  }
+
+  function interact() {
+    const p = state.player;
+    for (const object of state.interactionObjects) {
+      if (Math.hypot(p.x - object.x, p.y - object.y) < p.radius + object.radius + 18) {
+        object.activated = !object.activated;
+        if (object.label === "NODE CONSOLE") {
+          state.collimatorNodes.forEach((node, index) => { node.active = object.activated || index === 0; });
+        } else {
+          state.targets.forEach(target => { target.active = object.activated; });
+        }
+        burst(object.x, object.y, object.activated ? "#5ce1e6" : "#ff5c63");
+        beep(object.activated ? 520 : 180, .12);
+      }
+    }
+  }
+
+  function resolveObstacles(p) {
+    for (const obstacle of state.obstacles) {
+      const nearestX = Math.max(obstacle.x, Math.min(p.x, obstacle.x + obstacle.width));
+      const nearestY = Math.max(obstacle.y, Math.min(p.y, obstacle.y + obstacle.height));
+      const dx = p.x - nearestX;
+      const dy = p.y - nearestY;
+      if (dx * dx + dy * dy < p.radius * p.radius) {
+        const length = Math.max(1, Math.hypot(dx, dy));
+        p.x = nearestX + dx / length * p.radius;
+        p.y = nearestY + dy / length * p.radius;
+        p.vx *= -.15;
+        p.vy *= -.15;
+      }
     }
   }
 
@@ -133,6 +211,21 @@
     p.y += p.vy * dt;
     p.x = Math.max(55, Math.min(380, p.x));
     p.y = Math.max(38, Math.min(VIEW_HEIGHT - 38, p.y));
+    resolveObstacles(p);
+    emitParticles(dt);
+
+    for (const node of state.collimatorNodes) {
+      if (Math.hypot(p.x - node.x, p.y - node.y) < p.radius + node.radius) node.active = true;
+    }
+    for (const target of state.targets) {
+      if (target.active && Math.hypot(p.x - target.x, p.y - target.y) < p.radius + target.radius) {
+        target.active = false;
+        state.score += 250;
+        state.alignment = Math.min(100, state.alignment + 8);
+        burst(target.x, target.y, "#ffb84d");
+        beep(780, .1);
+      }
+    }
 
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0) {
@@ -304,6 +397,71 @@
     ctx.shadowBlur = 0;
   }
 
+  function drawCollimatorNodes() {
+    for (const node of state.collimatorNodes) {
+      ctx.save();
+      ctx.translate(node.x, node.y);
+      ctx.shadowColor = node.active ? "#5ce1e6" : "#8997aa";
+      ctx.shadowBlur = node.active ? 18 : 4;
+      ctx.strokeStyle = node.active ? "#5ce1e6" : "#8997aa";
+      ctx.fillStyle = node.active ? "rgba(92,225,230,.18)" : "rgba(137,151,170,.12)";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, node.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawTargets() {
+    for (const target of state.targets) {
+      ctx.save();
+      ctx.translate(target.x, target.y);
+      ctx.globalAlpha = target.active ? 1 : .28;
+      ctx.strokeStyle = target.active ? "#ffb84d" : "#8997aa";
+      ctx.fillStyle = "rgba(255,184,77,.12)";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, target.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, target.radius * .55, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fillStyle = "#ffcf78"; ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawObstacles() {
+    for (const obstacle of state.obstacles) {
+      ctx.save();
+      ctx.fillStyle = obstacle.type === "kiln-baffle" ? "#5a5149" : "#76624f";
+      ctx.strokeStyle = "#a88d70";
+      ctx.lineWidth = 2;
+      ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+      ctx.strokeRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+      if (obstacle.type === "ceramic-crate") {
+        ctx.beginPath();
+        ctx.moveTo(obstacle.x + 8, obstacle.y + 8); ctx.lineTo(obstacle.x + obstacle.width - 8, obstacle.y + obstacle.height - 8);
+        ctx.moveTo(obstacle.x + obstacle.width - 8, obstacle.y + 8); ctx.lineTo(obstacle.x + 8, obstacle.y + obstacle.height - 8);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawInteractionObjects() {
+    for (const object of state.interactionObjects) {
+      ctx.save();
+      ctx.translate(object.x, object.y);
+      ctx.fillStyle = object.activated ? "rgba(92,225,230,.22)" : "rgba(137,151,170,.16)";
+      ctx.strokeStyle = object.activated ? "#5ce1e6" : "#8997aa";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.rect(-18, -22, 36, 44); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = object.activated ? "#5ce1e6" : "#8997aa";
+      ctx.fillRect(-10, -12, 20, 5);
+      ctx.font = "8px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("E", 0, 14);
+      ctx.restore();
+    }
+  }
+
   function resizeCanvas() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (dpr === renderDpr && canvas.width === Math.round(VIEW_WIDTH * dpr) && canvas.height === Math.round(VIEW_HEIGHT * dpr)) return;
@@ -368,12 +526,16 @@
 
   function draw() {
     drawBackground();
+    drawCollimatorNodes();
+    drawTargets();
+    drawObstacles();
+    drawInteractionObjects();
     for (const item of state.items) drawItem(item);
     drawPlayer(state.player);
     for (const part of state.particles) {
-      ctx.globalAlpha = Math.max(0, part.life * 2);
+      ctx.globalAlpha = Math.max(0, part.life / (part.maxLife || 1));
       ctx.fillStyle = part.color;
-      ctx.fillRect(part.x - 2, part.y - 2, 4, 4);
+      ctx.fillRect(part.x - (part.size || 2) / 2, part.y - (part.size || 2) / 2, part.size || 4, part.size || 4);
     }
     ctx.globalAlpha = 1;
 
@@ -412,6 +574,7 @@
     state.keys[key] = true;
     if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key)) e.preventDefault();
     if (key === "p") togglePause();
+    if (key === "e") interact();
   });
   window.addEventListener("keyup", e => {
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
