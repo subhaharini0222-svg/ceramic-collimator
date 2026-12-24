@@ -77,6 +77,12 @@
       { x: 580, y: 410, width: 70, height: 30, type: "kiln-baffle" },
       { x: 700, y: 270, width: 55, height: 55, type: "ceramic-crate" }
     ],
+    thermalCracks: [
+      { x: 255, y: 420, segments: [[0,0],[18,-10],[29,-28],[46,-35],[58,-52],[78,-58]], phase: 0, active: true },
+      { x: 535, y: 470, segments: [[0,0],[-14,-16],[-28,-22],[-35,-40],[-54,-48]], phase: 1.7, active: true },
+      { x: 690, y: 420, segments: [[0,0],[16,-8],[26,-24],[43,-31],[55,-48]], phase: 3.1, active: true }
+    ],
+    crackDamageCooldown: 0,
     interactionObjects: [
       { x: 110, y: 330, radius: 28, label: "NODE CONSOLE", activated: false },
       { x: 900, y: 330, radius: 28, label: "TARGET CONSOLE", activated: false }
@@ -168,11 +174,14 @@
     state.rayDirection = 0;
     state.targets.forEach(target => { target.active = true; target.activated = false; target.hits = 0; target.hitCooldown = 0; });
     state.levelCompleted = false;
+    state.crackDamageCooldown = 0;
     if (state.layoutMode === "beginner") {
       state.obstacles = [];
+      state.thermalCracks.forEach(crack => { crack.active = true; });
       state.targets[0].x = 760; state.targets[0].y = 300; state.targets[0].orientation = 0;
       state.targets[1].x = 850; state.targets[1].y = 300; state.targets[1].orientation = 0;
     } else {
+      state.thermalCracks.forEach(crack => { crack.active = true; });
       state.obstacles = [
         { x: 390, y: 410, width: 70, height: 30, type: "kiln-baffle" },
         { x: 580, y: 410, width: 70, height: 30, type: "kiln-baffle" },
@@ -312,6 +321,46 @@
     }
   }
 
+  function pointSegmentDistance(px, py, ax, ay, bx, by) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lengthSq = dx * dx + dy * dy;
+    if (lengthSq < 1e-8) return Math.hypot(px - ax, py - ay);
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lengthSq));
+    return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+  }
+
+  function resolveThermalCracks(p, dt) {
+    state.crackDamageCooldown = Math.max(0, state.crackDamageCooldown - dt);
+    for (const crack of state.thermalCracks) {
+      if (!crack.active) continue;
+      let previous = [0, 0];
+      for (let i = 1; i < crack.segments.length; i++) {
+        const next = crack.segments[i];
+        const ax = crack.x + previous[0];
+        const ay = crack.y + previous[1];
+        const bx = crack.x + next[0];
+        const by = crack.y + next[1];
+        if (pointSegmentDistance(p.x, p.y, ax, ay, bx, by) <= p.radius + 6) {
+          if (state.crackDamageCooldown <= 0) {
+            state.alignment = Math.max(0, state.alignment - 10);
+            state.score = Math.max(0, state.score - 50);
+            state.crackDamageCooldown = 1.1;
+            burst(p.x, p.y, "#ff5c63");
+            beep(110, .16);
+          }
+          const dx = p.x - (ax + bx) * .5;
+          const dy = p.y - (ay + by) * .5;
+          const length = Math.max(1, Math.hypot(dx, dy));
+          p.x += dx / length * 5;
+          p.y += dy / length * 5;
+          break;
+        }
+        previous = next;
+      }
+    }
+  }
+
   function segmentAabbHit(ax, ay, bx, by, rect) {
     const dx = bx - ax;
     const dy = by - ay;
@@ -349,6 +398,23 @@
     const x = ax + dx * t;
     const y = ay + dy * t;
     return (x - cx) ** 2 + (y - cy) ** 2 <= radius * radius;
+  }
+
+  function segmentsIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
+    const rx = bx - ax;
+    const ry = by - ay;
+    const sx = dx - cx;
+    const sy = dy - cy;
+    const denominator = rx * sy - ry * sx;
+    if (Math.abs(denominator) < 1e-8) {
+      return pointSegmentDistance(cx, cy, ax, ay, bx, by) < 4 ||
+        pointSegmentDistance(dx, dy, ax, ay, bx, by) < 4;
+    }
+    const qpx = cx - ax;
+    const qpy = cy - ay;
+    const t = (qpx * sy - qpy * sx) / denominator;
+    const u = (qpx * ry - qpy * rx) / denominator;
+    return t >= 0 && t <= 1 && u >= 0 && u <= 1;
   }
 
   function apertureSegmentHit(ax, ay, bx, by, target) {
@@ -406,6 +472,19 @@
     for (const obstacle of state.obstacles) {
       if (segmentAabbHit(ax, ay, bx, by, obstacle)) return true;
     }
+    for (const crack of state.thermalCracks) {
+      if (!crack.active) continue;
+      let previous = [0, 0];
+      for (let i = 1; i < crack.segments.length; i++) {
+        const next = crack.segments[i];
+        if (segmentsIntersect(
+          ax, ay, bx, by,
+          crack.x + previous[0], crack.y + previous[1],
+          crack.x + next[0], crack.y + next[1]
+        )) return true;
+        previous = next;
+      }
+    }
     for (const object of state.interactionObjects) {
       if (segmentCircleHit(ax, ay, bx, by, object.x, object.y, object.radius)) return true;
     }
@@ -440,6 +519,7 @@
     p.x = Math.max(55, Math.min(380, p.x));
     p.y = Math.max(38, Math.min(VIEW_HEIGHT - 38, p.y));
     resolveObstacles(p);
+    resolveThermalCracks(p, dt);
     emitParticles(dt);
 
     for (const node of state.collimatorNodes) {
@@ -678,6 +758,44 @@
     ctx.shadowBlur = 0;
   }
 
+  function drawThermalCracks() {
+    const time = performance.now() * .001;
+    for (const crack of state.thermalCracks) {
+      if (!crack.active) continue;
+      const pulse = .68 + Math.sin(time * 4.2 + crack.phase) * .22;
+      ctx.save();
+      ctx.translate(crack.x, crack.y);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      ctx.strokeStyle = `rgba(255,92,99,${.18 * pulse})`;
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      for (const point of crack.segments.slice(1)) ctx.lineTo(point[0], point[1]);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(255,184,77,${.9 * pulse})`;
+      ctx.shadowColor = "#ff5c63";
+      ctx.shadowBlur = 12 * pulse;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      for (const point of crack.segments.slice(1)) ctx.lineTo(point[0], point[1]);
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = `rgba(255,207,120,${.7 * pulse})`;
+      for (let i = 0; i < crack.segments.length; i++) {
+        if (i % 2 === 0) {
+          const point = crack.segments[i];
+          ctx.beginPath(); ctx.arc(point[0], point[1], 1.8 + pulse, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+  }
+
   function drawCollimatorNodes() {
     for (const node of state.collimatorNodes) {
       ctx.save();
@@ -840,6 +958,7 @@
 
   function draw() {
     drawBackground();
+    drawThermalCracks();
     drawCollimatorNodes();
     drawTargets();
     drawObstacles();
