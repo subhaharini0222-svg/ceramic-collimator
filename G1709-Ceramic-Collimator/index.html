@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#09111f">
+  <title>G1709 Ceramic Collimator</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">G17</div>
+        <div>
+          <p class="eyebrow">CERAMIC OPTICS LAB</p>
+          <h1>G1709 COLLIMATOR</h1>
+        </div>
+      </div>
+      <button id="soundButton" class="icon-button" type="button" aria-label="Toggle sound" aria-pressed="true">SND ON</button>
+    </header>
+
+    <section class="game-shell">
+      <aside class="telemetry" aria-label="Game telemetry">
+        <div class="stat">
+          <span>ALIGNMENT</span>
+          <strong id="alignmentValue">100%</strong>
+          <div class="meter"><i id="alignmentMeter"></i></div>
+        </div>
+        <div class="stat">
+          <span>SCORE</span>
+          <strong id="scoreValue">0000</strong>
+        </div>
+        <div class="stat">
+          <span>TIME</span>
+          <strong id="timeValue">60.0</strong>
+        </div>
+        <div class="objective">
+          <b>MISSION</b>
+          <p>Collect photon cores and keep the ceramic aperture aligned.</p>
+        </div>
+      </aside>
+
+      <div class="stage-wrap">
+        <canvas id="gameCanvas" width="960" height="540" aria-label="G1709 collimator game"></canvas>
+        <div id="startOverlay" class="overlay">
+          <div class="overlay-card">
+            <p class="eyebrow">CALIBRATION SEQUENCE</p>
+            <h2>Align the beam.</h2>
+            <p>Move the G1709 carriage to collect photon cores. Avoid fractures and contamination.</p>
+            <div class="controls">
+              <span>MOVE <kbd>WASD</kbd> / <kbd>ARROWS</kbd></span>
+              <span>PAUSE <kbd>P</kbd></span>
+            </div>
+            <button id="startButton" type="button">START CALIBRATION</button>
+          </div>
+        </div>
+        <div id="pauseOverlay" class="overlay hidden">
+          <div class="overlay-card compact">
+            <p class="eyebrow">SYSTEM HOLD</p>
+            <h2>Paused</h2>
+            <button id="resumeButton" type="button">RESUME</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>G1709 // CERAMIC COLLIMATOR TRAINING SYSTEM</span>
+      <span id="statusText">SYSTEM READY</span>
+    </footer>
+  </main>
+
+  <script src="js/game.js"></script>
+</body>
+</html>

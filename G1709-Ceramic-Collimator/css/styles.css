@@ -1,0 +1,150 @@
+:root {
+  --ink: #09111f;
+  --panel: #101c2d;
+  --cyan: #5ce1e6;
+  --amber: #ffb84d;
+  --red: #ff5c63;
+  --cream: #e9edf2;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  overflow-x: hidden;
+  color: var(--cream);
+  background:
+    radial-gradient(circle at 75% 20%, rgba(92, 225, 230, .09), transparent 32rem),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.018) 0 1px, transparent 1px 48px),
+    #060c16;
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+
+button { font: inherit; }
+
+.app {
+  width: min(1180px, calc(100% - 32px));
+  margin: 0 auto;
+}
+
+.topbar {
+  height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(92, 225, 230, .18);
+}
+
+.brand { display: flex; align-items: center; gap: 14px; }
+.brand-mark {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--cyan);
+  border-radius: 50%;
+  color: var(--cyan);
+  font: 800 15px/1 monospace;
+  box-shadow: inset 0 0 18px rgba(92,225,230,.15), 0 0 18px rgba(92,225,230,.08);
+}
+
+h1, h2, p { margin-top: 0; }
+h1 { margin: 2px 0 0; font-size: 20px; letter-spacing: .16em; }
+.eyebrow { margin: 0; color: var(--cyan); font: 700 10px/1.2 monospace; letter-spacing: .22em; }
+
+.icon-button {
+  border: 1px solid rgba(92,225,230,.35);
+  background: transparent;
+  color: var(--cyan);
+  padding: 9px 12px;
+  font: 700 11px monospace;
+  cursor: pointer;
+}
+
+.game-shell {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 18px;
+  padding: 22px 0 14px;
+}
+
+.telemetry {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stat, .objective {
+  background: rgba(16,28,45,.88);
+  border-left: 2px solid rgba(92,225,230,.55);
+  padding: 14px;
+}
+
+.stat span { display: block; color: #8997aa; font: 700 9px monospace; letter-spacing: .18em; }
+.stat strong { display: block; margin-top: 5px; font: 500 28px monospace; }
+.meter { height: 3px; background: #263449; margin-top: 9px; }
+.meter i { display: block; width: 100%; height: 100%; background: var(--cyan); transition: width .2s; }
+
+.objective { margin-top: auto; border-color: var(--amber); }
+.objective b { color: var(--amber); font: 700 10px monospace; letter-spacing: .16em; }
+.objective p { margin: 8px 0 0; color: #aeb8c7; font-size: 12px; line-height: 1.45; }
+
+.stage-wrap { position: relative; min-width: 0; background: #030712; border: 1px solid #263449; }
+canvas { display: block; width: 100%; height: auto; }
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(3,7,18,.76);
+  backdrop-filter: blur(4px);
+}
+.overlay.hidden { display: none; }
+.overlay-card {
+  width: min(440px, calc(100% - 40px));
+  padding: 30px;
+  background: rgba(9,17,31,.96);
+  border: 1px solid rgba(92,225,230,.45);
+  box-shadow: 0 20px 70px rgba(0,0,0,.5);
+  text-align: center;
+}
+.overlay-card.compact { width: 300px; }
+.overlay-card h2 { margin: 8px 0 12px; font-size: 32px; letter-spacing: .04em; }
+.overlay-card p:not(.eyebrow) { color: #adb8c7; line-height: 1.55; }
+.controls { display: flex; justify-content: center; gap: 18px; margin: 20px 0; color: #8997aa; font: 10px monospace; }
+kbd { color: var(--cream); background: #263449; padding: 3px 5px; }
+.overlay-card button {
+  border: 0;
+  background: var(--cyan);
+  color: #06111c;
+  padding: 12px 18px;
+  font: 800 11px monospace;
+  letter-spacing: .12em;
+  cursor: pointer;
+}
+
+footer {
+  display: flex;
+  justify-content: space-between;
+  color: #627087;
+  border-top: 1px solid rgba(92,225,230,.12);
+  padding: 12px 0 20px;
+  font: 9px monospace;
+  letter-spacing: .12em;
+}
+#statusText { color: var(--cyan); }
+
+@media (max-width: 760px) {
+  .app { width: min(100% - 16px, 1180px); }
+  .topbar { height: 76px; }
+  h1 { font-size: 15px; }
+  .game-shell { grid-template-columns: 1fr; gap: 10px; padding-top: 10px; }
+  .telemetry { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .objective { display: none; }
+  .stat { padding: 8px; }
+  .stat strong { font-size: 20px; }
+  .controls { flex-direction: column; gap: 8px; }
+  footer { font-size: 7px; }
+}

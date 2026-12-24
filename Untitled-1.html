@@ -1,0 +1,69 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<title>Catch the Star</title>
+<style>
+body {
+  text-align: center;
+  background: lightblue;
+  font-family: Arial;
+}
+canvas {
+  background: white;
+  border: 3px solid black;
+}
+</style>
+</head>
+<body>
+
+<h1>⭐ Catch the Star ⭐</h1>
+<h2>Score: <span id="score">0</span></h2>
+
+<canvas id="game" width="400" height="500"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let basket = 170;
+let starX = 200;
+let starY = 0;
+let score = 0;
+
+document.addEventListener("keydown", function(e) {
+  if(e.key === "ArrowLeft") basket -= 20;
+  if(e.key === "ArrowRight") basket += 20;
+});
+
+function play() {
+  ctx.clearRect(0, 0, 400, 500);
+
+  ctx.font = "30px Arial";
+  ctx.fillText("⭐", starX, starY);
+
+  ctx.fillStyle = "brown";
+  ctx.fillRect(basket, 450, 70, 20);
+
+  starY += 3;
+
+  if(starY > 450 && starX > basket && starX < basket + 70) {
+    score++;
+    document.getElementById("score").innerText = score;
+    starY = 0;
+    starX = Math.random() * 370;
+  }
+
+  if(starY > 500) {
+    starY = 0;
+    starX = Math.random() * 370;
+  }
+
+  requestAnimationFrame(play);
+}
+
+play();
+</script>
+
+</body>
+</html>
