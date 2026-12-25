@@ -19,6 +19,8 @@
   const instructionsPanel = document.getElementById("instructionsPanel");
   const settingsPanel = document.getElementById("settingsPanel");
   const menuSoundButton = document.getElementById("menuSoundButton");
+  const musicSoundButton = document.getElementById("musicSoundButton");
+  const beamSoundButton = document.getElementById("beamSoundButton");
   const exitNotice = document.getElementById("exitNotice");
 
   const ui = {
@@ -39,6 +41,12 @@
     running: false,
     paused: false,
     sound: true,
+    music: true,
+    beamSound: true,
+    beamSoundTimer: 0,
+    collisionSoundTimer: 0,
+    musicStep: 0,
+    musicTimer: null,
     score: 0,
     alignment: 100,
     remaining: 60,
@@ -183,6 +191,83 @@
     } catch (_) {}
   }
 
+  function audioContext() {
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return null;
+      return beep.ac || (beep.ac = new AudioContext());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function tone(frequency, duration, volume = .035, type = "sine", delay = 0) {
+    if (!state.sound) return;
+    const ac = audioContext();
+    if (!ac) return;
+    if (ac.state === "suspended") ac.resume();
+    const start = ac.currentTime + delay;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.frequency.setValueAtTime(frequency, start);
+    osc.type = type;
+    gain.gain.setValueAtTime(.0001, start);
+    gain.gain.exponentialRampToValueAtTime(volume, start + .012);
+    gain.gain.exponentialRampToValueAtTime(.0001, start + duration);
+    osc.connect(gain).connect(ac.destination);
+    osc.start(start);
+    osc.stop(start + duration + .02);
+  }
+
+  function buttonSound() {
+    if (state.sound) tone(330, .055, .018, "triangle");
+  }
+
+  function victorySound() {
+    [392, 493.88, 587.33, 783.99].forEach((frequency, index) => {
+      tone(frequency, .38, .055, "triangle", index * .13);
+    });
+  }
+
+  function stopMusic() {
+    if (state.musicTimer) window.clearInterval(state.musicTimer);
+    state.musicTimer = null;
+  }
+
+  function startMusic() {
+    stopMusic();
+    if (!state.sound || !state.music) return;
+    const notes = [110, 130.81, 146.83, 130.81, 98, 110, 123.47, 98];
+    state.musicStep = 0;
+    state.musicTimer = window.setInterval(() => {
+      if (!state.running || state.paused || !state.music || !state.sound) return;
+      tone(notes[state.musicStep % notes.length], .55, .012, "sine");
+      state.musicStep++;
+    }, 700);
+  }
+
+  function saveAudioSettings() {
+    try {
+      localStorage.setItem("g1709-audio", JSON.stringify({
+        sound: state.sound,
+        music: state.music,
+        beamSound: state.beamSound
+      }));
+    } catch (_) {}
+  }
+
+  function loadAudioSettings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem("g1709-audio"));
+      if (!saved) return;
+      state.sound = saved.sound !== false;
+      state.music = saved.music !== false;
+      state.beamSound = saved.beamSound !== false;
+    } catch (_) {}
+  }
+
+  loadAudioSettings();
+
   function reset() {
     state.score = 0;
     state.alignment = 100;
@@ -200,6 +285,7 @@
     state.targets.forEach(target => { target.active = true; target.activated = false; target.hits = 0; target.hitCooldown = 0; });
     state.levelCompleted = false;
     state.crackDamageCooldown = 0;
+    state.collisionSoundTimer = 0;
     if (state.layoutMode === "beginner") {
       state.obstacles = [];
       state.thermalCracks.forEach(crack => { crack.active = true; });
@@ -245,6 +331,8 @@
 
   function finish(levelCompleted = false) {
     state.running = false;
+    stopMusic();
+    if (levelCompleted) victorySound();
     const grade = state.score >= 1800 ? "OPTIMAL" : state.score >= 900 ? "ACCEPTABLE" : "RECALIBRATION REQUIRED";
     const accuracy = calculateAccuracy();
     const elapsed = state.elapsed;
@@ -310,6 +398,11 @@
   function emitParticles(dt) {
     const beam = calculateBeam();
     const source = state.collimatorNodes[0];
+    state.beamSoundTimer -= dt;
+    if (state.beamSound && state.sound && state.beamAlignment >= 70 && state.beamSoundTimer <= 0) {
+      tone(660 + state.beamAlignment * 2, .09, .009, "triangle");
+      state.beamSoundTimer = .32;
+    }
     const timerEmitter = state.emitters[0];
     timerEmitter.timer -= dt;
     if (timerEmitter.timer <= 0) {
@@ -357,6 +450,10 @@
       const dx = p.x - nearestX;
       const dy = p.y - nearestY;
       if (dx * dx + dy * dy < p.radius * p.radius) {
+        if (state.collisionSoundTimer <= 0) {
+          tone(95, .11, .025, "sawtooth");
+          state.collisionSoundTimer = .38;
+        }
         const length = Math.max(1, Math.hypot(dx, dy));
         p.x = nearestX + dx / length * p.radius;
         p.y = nearestY + dy / length * p.radius;
@@ -544,6 +641,7 @@
 
   function update(dt) {
     state.fogPhase += dt;
+    state.collisionSoundTimer = Math.max(0, state.collisionSoundTimer - dt);
     if (state.layoutMode === "advanced") {
       for (const target of state.targets) {
         const phase = target.motionPhase || 0;
@@ -1404,6 +1502,8 @@
     pauseOverlay.classList.add("hidden");
     ui.status.textContent = "CALIBRATION ACTIVE";
     state.lastTime = performance.now();
+    audioContext();
+    startMusic();
   }
 
   function showMenu() {
@@ -1432,22 +1532,51 @@
       exitNotice.textContent = "Close this browser tab to exit.";
     }
   });
-  menuSoundButton.addEventListener("click", () => {
-    state.sound = !state.sound;
+
+  function syncAudioButtons() {
     menuSoundButton.textContent = state.sound ? "ON" : "OFF";
     menuSoundButton.setAttribute("aria-pressed", String(state.sound));
+    musicSoundButton.textContent = state.music ? "ON" : "OFF";
+    musicSoundButton.setAttribute("aria-pressed", String(state.music));
+    beamSoundButton.textContent = state.beamSound ? "ON" : "OFF";
+    beamSoundButton.setAttribute("aria-pressed", String(state.beamSound));
     soundButton.textContent = state.sound ? "SND ON" : "SND OFF";
     soundButton.setAttribute("aria-pressed", String(state.sound));
+  }
+
+  menuSoundButton.addEventListener("click", () => {
+    state.sound = !state.sound;
+    if (!state.sound) stopMusic();
+    else if (state.running) startMusic();
+    syncAudioButtons();
+    saveAudioSettings();
   });
   soundButton.addEventListener("click", () => {
     state.sound = !state.sound;
-    menuSoundButton.textContent = state.sound ? "ON" : "OFF";
-    menuSoundButton.setAttribute("aria-pressed", String(state.sound));
-    soundButton.textContent = state.sound ? "SND ON" : "SND OFF";
-    soundButton.setAttribute("aria-pressed", String(state.sound));
+    if (!state.sound) stopMusic();
+    else if (state.running) startMusic();
+    syncAudioButtons();
+    saveAudioSettings();
+  });
+  musicSoundButton.addEventListener("click", () => {
+    state.music = !state.music;
+    if (state.music && state.running) startMusic();
+    else stopMusic();
+    syncAudioButtons();
+    saveAudioSettings();
+  });
+  beamSoundButton.addEventListener("click", () => {
+    state.beamSound = !state.beamSound;
+    syncAudioButtons();
+    saveAudioSettings();
   });
 
+  document.addEventListener("click", event => {
+    if (event.target.closest("button") && event.target.id !== "menuSoundButton" && event.target.id !== "soundButton") buttonSound();
+  }, true);
+
   resizeCanvas();
+  syncAudioButtons();
   draw();
   updateUi();
   requestAnimationFrame(loop);
