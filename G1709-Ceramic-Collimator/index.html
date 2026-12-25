@@ -177,6 +177,28 @@
             <button id="resumeButton" type="button">RESUME</button>
           </div>
         </div>
+        <div id="victoryOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="victoryTitle">
+          <div class="overlay-card victory-card">
+            <p class="eyebrow">MISSION COMPLETE</p>
+            <h2 id="victoryTitle">Beam secured.</h2>
+            <p id="victorySummary"></p>
+            <div class="end-actions">
+              <button id="victoryRetryButton" type="button">RETRY LEVEL</button>
+              <button id="victoryMenuButton" type="button">MAIN MENU</button>
+            </div>
+          </div>
+        </div>
+        <div id="gameOverOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle">
+          <div class="overlay-card game-over-card">
+            <p class="eyebrow">MISSION FAILED</p>
+            <h2 id="gameOverTitle">Calibration lost.</h2>
+            <p id="gameOverSummary"></p>
+            <div class="end-actions">
+              <button id="gameOverRetryButton" type="button">RETRY</button>
+              <button id="gameOverMenuButton" type="button">MAIN MENU</button>
+            </div>
+          </div>
+        </div>
       </div>
       <div class="mobile-controls" aria-label="Touch controls">
         <div class="touch-dpad" aria-label="Movement controls">

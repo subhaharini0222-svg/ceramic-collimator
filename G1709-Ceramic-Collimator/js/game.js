@@ -8,6 +8,8 @@
   let renderDpr = 1;
   const startOverlay = document.getElementById("startOverlay");
   const pauseOverlay = document.getElementById("pauseOverlay");
+  const victoryOverlay = document.getElementById("victoryOverlay");
+  const gameOverOverlay = document.getElementById("gameOverOverlay");
   const startButton = document.getElementById("startButton");
   const resumeButton = document.getElementById("resumeButton");
   const soundButton = document.getElementById("soundButton");
@@ -80,6 +82,7 @@
     beamOffsetError: 0,
     fogInterference: 0,
     levelCompleted: false,
+    failureReason: "",
     elapsed: 0,
     accuracySamples: [],
     targetAttempts: 0,
@@ -337,22 +340,46 @@
     state.player.vy = 0;
   }
 
-  function finish(levelCompleted = false) {
+  function retryCurrentLevel() {
+    reset();
+    victoryOverlay.classList.add("hidden");
+    gameOverOverlay.classList.add("hidden");
+    startOverlay.classList.add("hidden");
+    state.running = true;
+    state.paused = false;
+    state.lastTime = performance.now();
+    ui.status.textContent = "CALIBRATION ACTIVE";
+    startMusic();
+  }
+
+  function showMainMenu() {
+    victoryOverlay.classList.add("hidden");
+    gameOverOverlay.classList.add("hidden");
+    startOverlay.classList.add("hidden");
+    state.running = false;
+    state.paused = false;
+    showMenu();
+  }
+
+  function finish(levelCompleted = false, failureReason = "") {
     state.running = false;
     stopMusic();
-    if (levelCompleted) victorySound();
     const grade = state.score >= 1800 ? "OPTIMAL" : state.score >= 900 ? "ACCEPTABLE" : "RECALIBRATION REQUIRED";
     const accuracy = calculateAccuracy();
     const elapsed = state.elapsed;
     const feedback = performanceFeedback(levelCompleted, accuracy);
-    startOverlay.querySelector("h2").textContent = levelCompleted ? "Level complete." : "Run complete.";
-    document.getElementById("resultSummary").textContent = levelCompleted
-      ? `${grade} — ${state.score} points — ${accuracy}% accuracy — ${elapsed.toFixed(1)}s`
-      : `${grade} — ${state.score} points — ${accuracy}% accuracy — ${elapsed.toFixed(1)}s`;
-    document.getElementById("performanceFeedback").textContent = feedback;
-    startButton.textContent = "RUN AGAIN";
-    startOverlay.classList.remove("hidden");
-    ui.status.textContent = levelCompleted ? "LEVEL COMPLETE" : "SEQUENCE COMPLETE";
+    if (levelCompleted) {
+      victorySound();
+      document.getElementById("victorySummary").textContent =
+        `${grade} — ${state.score} points — ${accuracy}% accuracy — ${elapsed.toFixed(1)}s`;
+      victoryOverlay.classList.remove("hidden");
+      ui.status.textContent = "LEVEL COMPLETE";
+    } else {
+      document.getElementById("gameOverSummary").textContent =
+        `${failureReason || "The calibration sequence expired."} ${state.score} points — ${accuracy}% accuracy — ${elapsed.toFixed(1)}s`;
+      gameOverOverlay.classList.remove("hidden");
+      ui.status.textContent = "MISSION FAILED";
+    }
   }
 
   function calculateAccuracy() {
@@ -672,7 +699,11 @@
     state.remaining -= dt;
     if (state.remaining <= 0) {
       state.remaining = 0;
-      finish();
+      finish(false, "Time limit reached.");
+      return;
+    }
+    if (state.alignment <= 0) {
+      finish(false, "Alignment integrity depleted.");
       return;
     }
 
@@ -1301,6 +1332,10 @@
 
   startButton.addEventListener("click", startGame);
   resumeButton.addEventListener("click", togglePause);
+  document.getElementById("victoryRetryButton").addEventListener("click", retryCurrentLevel);
+  document.getElementById("gameOverRetryButton").addEventListener("click", retryCurrentLevel);
+  document.getElementById("victoryMenuButton").addEventListener("click", showMainMenu);
+  document.getElementById("gameOverMenuButton").addEventListener("click", showMainMenu);
   ui.hudPauseButton.addEventListener("click", () => {
     buttonSound();
     togglePause();

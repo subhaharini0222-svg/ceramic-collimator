@@ -272,6 +272,12 @@ kbd { color: var(--cream); background: #263449; padding: 3px 5px; }
   letter-spacing: .12em;
   cursor: pointer;
 }
+.end-actions { display: flex; justify-content: center; gap: 10px; margin-top: 18px; }
+.end-actions button { min-width: 118px; }
+.end-actions button:last-child { background: transparent; color: var(--cyan); border: 1px solid rgba(92,225,230,.55); }
+.victory-card { border-color: rgba(92,225,230,.85); box-shadow: 0 20px 90px rgba(92,225,230,.18); }
+.game-over-card { border-color: rgba(255,92,99,.72); box-shadow: 0 20px 90px rgba(255,92,99,.13); }
+.game-over-card .eyebrow { color: var(--red); }
 
 footer {
   display: flex;
