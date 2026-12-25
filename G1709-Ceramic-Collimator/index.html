@@ -96,10 +96,30 @@
             <nav class="menu-actions" aria-label="Game menu">
               <button id="menuPlay" class="menu-button primary" type="button"><span>01</span>Play</button>
               <button id="menuInstructions" class="menu-button" type="button"><span>02</span>Instructions</button>
-              <button id="menuSettings" class="menu-button" type="button"><span>03</span>Settings</button>
-              <button id="menuExit" class="menu-button exit" type="button"><span>04</span>Exit</button>
+              <button id="menuLevels" class="menu-button" type="button"><span>03</span>Level select</button>
+              <button id="menuSettings" class="menu-button" type="button"><span>04</span>Settings</button>
+              <button id="menuExit" class="menu-button exit" type="button"><span>05</span>Exit</button>
             </nav>
             <p id="exitNotice" class="exit-notice" role="status" aria-live="polite"></p>
+          </section>
+
+          <section id="levelSelectionPanel" class="menu-panel hidden" aria-labelledby="levelSelectionTitle">
+            <p class="eyebrow">CAMPAIGN MAP</p>
+            <h2 id="levelSelectionTitle">Level select</h2>
+            <div class="level-list">
+              <button class="level-button" type="button" data-level="1">
+                <span>LEVEL 1</span>
+                <strong>Kiln I / Beginner</strong>
+                <small id="level1Status">AVAILABLE</small>
+              </button>
+              <button class="level-button" type="button" data-level="2">
+                <span>LEVEL 2</span>
+                <strong>Kiln II / Challenge</strong>
+                <small id="level2Status">LOCKED</small>
+              </button>
+            </div>
+            <p id="levelSelectNotice" class="level-notice" role="status" aria-live="polite"></p>
+            <button class="menu-back" type="button">Back to menu</button>
           </section>
 
           <section id="instructionsPanel" class="menu-panel hidden" aria-labelledby="instructionsTitle">

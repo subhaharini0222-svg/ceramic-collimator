@@ -16,9 +16,11 @@
   const mainMenu = document.getElementById("mainMenu");
   const menuPlay = document.getElementById("menuPlay");
   const menuInstructions = document.getElementById("menuInstructions");
+  const menuLevels = document.getElementById("menuLevels");
   const menuSettings = document.getElementById("menuSettings");
   const menuExit = document.getElementById("menuExit");
   const instructionsPanel = document.getElementById("instructionsPanel");
+  const levelSelectionPanel = document.getElementById("levelSelectionPanel");
   const settingsPanel = document.getElementById("settingsPanel");
   const menuSoundButton = document.getElementById("menuSoundButton");
   const musicSoundButton = document.getElementById("musicSoundButton");
@@ -77,6 +79,9 @@
       phase: index * .73
     })),
     beamDirectionMode: "nodes",
+    selectedLevel: 1,
+    level1Complete: false,
+    level2Unlocked: false,
     beamAlignment: 100,
     beamAngleError: 0,
     beamOffsetError: 0,
@@ -279,6 +284,44 @@
 
   loadAudioSettings();
 
+  function loadProgress() {
+    try {
+      const saved = JSON.parse(localStorage.getItem("g1709-progress"));
+      state.level1Complete = saved?.level1Complete === true;
+      state.level2Unlocked = state.level1Complete || saved?.level2Unlocked === true;
+      state.selectedLevel = state.level2Unlocked && saved?.selectedLevel === 2 ? 2 : 1;
+      state.layoutMode = state.selectedLevel === 2 ? "advanced" : "beginner";
+    } catch (_) {}
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem("g1709-progress", JSON.stringify({
+        level1Complete: state.level1Complete,
+        level2Unlocked: state.level2Unlocked,
+        selectedLevel: state.selectedLevel
+      }));
+    } catch (_) {}
+  }
+
+  loadProgress();
+
+  function syncLevelSelection() {
+    const level1Status = document.getElementById("level1Status");
+    const level2Status = document.getElementById("level2Status");
+    if (level1Status) level1Status.textContent = state.level1Complete ? "COMPLETE" : "AVAILABLE";
+    if (level2Status) level2Status.textContent = state.level2Unlocked ? "AVAILABLE" : "LOCKED";
+    document.querySelectorAll("[data-level]").forEach(button => {
+      const level = Number(button.dataset.level);
+      button.classList.toggle("locked", level === 2 && !state.level2Unlocked);
+      button.classList.toggle("selected", level === state.selectedLevel);
+    });
+    if (typeof layoutButton !== "undefined" && layoutButton) {
+      layoutButton.textContent = state.layoutMode === "beginner" ? "KILN I / BEGINNER" : "KILN II / CHALLENGE";
+      layoutButton.setAttribute("aria-pressed", String(state.layoutMode === "beginner"));
+    }
+  }
+
   function reset() {
     state.score = 0;
     state.alignment = 100;
@@ -369,6 +412,11 @@
     const elapsed = state.elapsed;
     const feedback = performanceFeedback(levelCompleted, accuracy);
     if (levelCompleted) {
+      if (state.layoutMode === "beginner") {
+        state.level1Complete = true;
+        state.level2Unlocked = true;
+        saveProgress();
+      }
       victorySound();
       document.getElementById("victorySummary").textContent =
         `${grade} — ${state.score} points — ${accuracy}% accuracy — ${elapsed.toFixed(1)}s`;
@@ -1314,6 +1362,10 @@
   const layoutButton = document.getElementById("layoutButton");
   if (layoutButton) {
     layoutButton.addEventListener("click", () => {
+      if (state.layoutMode === "beginner" && !state.level2Unlocked) {
+        layoutButton.textContent = "KILN I / BEGINNER";
+        return;
+      }
       state.layoutMode = state.layoutMode === "beginner" ? "advanced" : "beginner";
       layoutButton.textContent = state.layoutMode === "beginner" ? "KILN I / BEGINNER" : "KILN II / CHALLENGE";
       layoutButton.setAttribute("aria-pressed", String(state.layoutMode === "beginner"));
@@ -1589,7 +1641,26 @@
 
   menuPlay.addEventListener("click", startGame);
   menuInstructions.addEventListener("click", () => showMenuPanel(instructionsPanel));
+  menuLevels.addEventListener("click", () => {
+    syncLevelSelection();
+    showMenuPanel(levelSelectionPanel);
+  });
   menuSettings.addEventListener("click", () => showMenuPanel(settingsPanel));
+  document.querySelectorAll("[data-level]").forEach(button => {
+    button.addEventListener("click", () => {
+      const level = Number(button.dataset.level);
+      if (level === 2 && !state.level2Unlocked) {
+        document.getElementById("levelSelectNotice").textContent = "Complete Level 1 to unlock Level 2.";
+        return;
+      }
+      state.selectedLevel = level;
+      state.layoutMode = level === 2 ? "advanced" : "beginner";
+      saveProgress();
+      syncLevelSelection();
+      document.getElementById("levelSelectNotice").textContent = `Level ${level} selected.`;
+      startGame();
+    });
+  });
   document.querySelectorAll(".menu-back").forEach(button => button.addEventListener("click", showMenu));
   menuExit.addEventListener("click", () => {
     exitNotice.textContent = "Return to the browser to close the application.";
@@ -1646,6 +1717,7 @@
   }, true);
 
   resizeCanvas();
+  syncLevelSelection();
   syncAudioButtons();
   draw();
   updateUi();
