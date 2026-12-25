@@ -69,6 +69,8 @@ h1 { margin: 2px 0 0; font-size: 20px; letter-spacing: .16em; }
   padding: 22px 0 14px;
 }
 
+.stage-column { min-width: 0; }
+
 .telemetry {
   display: flex;
   flex-direction: column;
@@ -101,6 +103,7 @@ h1 { margin: 2px 0 0; font-size: 20px; letter-spacing: .16em; }
   border: 1px solid #263449;
   overflow: hidden;
 }
+.mobile-controls { display: none; }
 canvas {
   display: block;
   width: 100%;
@@ -253,20 +256,74 @@ footer {
 #statusText { color: var(--cyan); }
 
 @media (max-width: 760px) {
-  .app { width: min(100% - 16px, 1180px); }
+  .app { width: min(100% - 12px, 1180px); }
   .topbar { height: 76px; }
   h1 { font-size: 15px; }
   .game-shell { grid-template-columns: 1fr; gap: 10px; padding-top: 10px; }
-  .telemetry { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .telemetry { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .objective { display: none; }
-  .stat { padding: 8px; }
-  .stat strong { font-size: 20px; }
+  .stat { padding: 7px; min-width: 0; }
+  .stat strong { font-size: 17px; }
+  .beam-stat small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stage-wrap { min-height: 210px; }
   .controls { flex-direction: column; gap: 8px; }
-  footer { font-size: 7px; }
-  .main-menu { grid-template-columns: 1fr; gap: 18px; align-items: center; }
-  .menu-sigil { width: 54px; height: 54px; margin-bottom: 10px; }
-  .menu-brand h2 { font-size: 34px; }
+  footer { font-size: 7px; gap: 8px; }
+  .menu-overlay { overflow-y: auto; align-items: start; }
+  .main-menu { grid-template-columns: 1fr; gap: 14px; align-items: center; padding: 18px 0; }
+  .menu-sigil { width: 48px; height: 48px; margin-bottom: 8px; }
+  .menu-brand h2 { font-size: 30px; }
   .menu-actions { width: 100%; }
   .menu-button { height: 40px; }
   .exit-notice { grid-column: 1; margin: 0; }
+  .menu-panel { max-height: calc(100% - 24px); overflow-y: auto; margin: 12px 0; padding: 20px; }
+  .menu-panel h2 { font-size: 28px; }
+  .menu-panel ul { font-size: 12px; line-height: 1.55; }
+  .overlay-card { padding: 18px; max-height: calc(100% - 20px); overflow-y: auto; }
+
+  .mobile-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    min-height: 118px;
+    padding: 8px 2px 2px;
+    touch-action: none;
+  }
+  .touch-dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 48px);
+    grid-template-rows: repeat(2, 48px);
+  }
+  .touch-dpad button {
+    border: 1px solid rgba(92,225,230,.5);
+    background: rgba(16,28,45,.96);
+    color: var(--cyan);
+    font-size: 18px;
+  }
+  .touch-dpad button[data-touch-direction="up"] { grid-column: 2; grid-row: 1; }
+  .touch-dpad button[data-touch-direction="left"] { grid-column: 1; grid-row: 2; }
+  .touch-dpad button[data-touch-direction="down"] { grid-column: 2; grid-row: 2; }
+  .touch-dpad button[data-touch-direction="right"] { grid-column: 3; grid-row: 2; }
+  .touch-actions {
+    display: grid;
+    grid-template-columns: repeat(3, 46px);
+    gap: 6px;
+  }
+  .touch-actions button {
+    min-height: 46px;
+    border: 1px solid rgba(92,225,230,.42);
+    background: rgba(16,28,45,.96);
+    color: var(--cream);
+    font: 700 13px monospace;
+  }
+  .touch-actions button small { font-size: 7px; color: var(--cyan); }
+  .touch-dpad button.active, .touch-actions button.active {
+    background: rgba(92,225,230,.22);
+    color: #fff;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .stage-wrap { user-select: none; -webkit-user-select: none; }
+  canvas { touch-action: none; }
 }

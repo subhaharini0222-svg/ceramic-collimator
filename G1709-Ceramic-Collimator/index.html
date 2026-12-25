@@ -55,6 +55,7 @@
         </div>
       </aside>
 
+      <div class="stage-column">
       <div class="stage-wrap">
         <canvas id="gameCanvas" width="960" height="540" aria-label="G1709 collimator game"></canvas>
         <div id="mainMenu" class="overlay menu-overlay">
@@ -79,7 +80,8 @@
             <h2 id="instructionsTitle">Instructions</h2>
             <ul>
               <li><b>Move:</b> use WASD or the arrow keys.</li>
-              <li><b>Touch:</b> drag directly on the game area.</li>
+              <li><b>Touch:</b> drag directly on the game area or use the on-screen D-pad.</li>
+              <li><b>Mobile node control:</b> drag a node, or use N/1/2 and the D-pad to adjust it.</li>
               <li><b>Collect:</b> cyan photon cores to add score and alignment.</li>
               <li><b>Avoid:</b> amber fractures and red contamination.</li>
               <li><b>Thermal cracks:</b> glowing cracks damage alignment and score on contact; Kiln II cracks drift continuously.</li>
@@ -140,6 +142,24 @@
             <button id="resumeButton" type="button">RESUME</button>
           </div>
         </div>
+      </div>
+      <div class="mobile-controls" aria-label="Touch controls">
+        <div class="touch-dpad" aria-label="Movement controls">
+          <button type="button" data-touch-direction="up" aria-label="Move up">▲</button>
+          <button type="button" data-touch-direction="left" aria-label="Move left">◀</button>
+          <button type="button" data-touch-direction="down" aria-label="Move down">▼</button>
+          <button type="button" data-touch-direction="right" aria-label="Move right">▶</button>
+        </div>
+        <div class="touch-actions">
+          <button type="button" data-touch-action="interact">E<br><small>INTERACT</small></button>
+          <button type="button" data-touch-action="node">N<br><small>NODES</small></button>
+          <button type="button" data-touch-action="node1">1</button>
+          <button type="button" data-touch-action="node2">2</button>
+          <button type="button" data-touch-action="ray-left">[</button>
+          <button type="button" data-touch-action="ray-right">]</button>
+          <button type="button" data-touch-action="pause">II<br><small>PAUSE</small></button>
+        </div>
+      </div>
       </div>
     </section>
 

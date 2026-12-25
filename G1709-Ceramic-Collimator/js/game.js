@@ -1196,6 +1196,81 @@
     rayDirectionValue.textContent = `${Math.round(state.rayDirection)}°`;
   }
 
+  function moveSelectedNode(direction, step = 5) {
+    const node = state.collimatorNodes[state.selectedNode];
+    if (direction === "left") node.x -= step;
+    if (direction === "right") node.x += step;
+    if (direction === "up") node.y -= step;
+    if (direction === "down") node.y += step;
+    node.x = Math.max(55, Math.min(VIEW_WIDTH - 55, node.x));
+    node.y = Math.max(55, Math.min(VIEW_HEIGHT - 55, node.y));
+    syncRayToNodes();
+  }
+
+  const touchKeyMap = {
+    up: "ArrowUp",
+    down: "ArrowDown",
+    left: "ArrowLeft",
+    right: "ArrowRight"
+  };
+  document.querySelectorAll("[data-touch-direction]").forEach(button => {
+    let repeatTimer = null;
+    const direction = button.dataset.touchDirection;
+    const stop = () => {
+      if (repeatTimer) window.clearInterval(repeatTimer);
+      repeatTimer = null;
+      state.keys[touchKeyMap[direction]] = false;
+      button.classList.remove("active");
+    };
+    const start = event => {
+      event.preventDefault();
+      button.setPointerCapture?.(event.pointerId);
+      button.classList.add("active");
+      const apply = () => {
+        if (state.adjustMode) moveSelectedNode(direction);
+        else state.keys[touchKeyMap[direction]] = true;
+      };
+      apply();
+      repeatTimer = window.setInterval(apply, state.adjustMode ? 70 : 16);
+    };
+    button.addEventListener("pointerdown", start);
+    button.addEventListener("pointerup", stop);
+    button.addEventListener("pointercancel", stop);
+    button.addEventListener("pointerleave", stop);
+  });
+
+  document.querySelectorAll("[data-touch-action]").forEach(button => {
+    button.addEventListener("pointerdown", event => {
+      event.preventDefault();
+      button.setPointerCapture?.(event.pointerId);
+      button.classList.add("active");
+      const action = button.dataset.touchAction;
+      if (action === "interact") interact();
+      if (action === "node") {
+        state.adjustMode = !state.adjustMode;
+        ui.status.textContent = state.adjustMode
+          ? `NODE ADJUSTMENT: ${state.collimatorNodes[state.selectedNode].label}`
+          : "CALIBRATION ACTIVE";
+      }
+      if (action === "node1" || action === "node2") {
+        state.selectedNode = action === "node1" ? 0 : 1;
+        state.adjustMode = true;
+        ui.status.textContent = `NODE ADJUSTMENT: ${state.collimatorNodes[state.selectedNode].label}`;
+      }
+      if (action === "ray-left" || action === "ray-right") {
+        state.rayDirection = action === "ray-left"
+          ? Math.max(-180, state.rayDirection - 5)
+          : Math.min(180, state.rayDirection + 5);
+        rayDirectionInput.value = String(state.rayDirection);
+        rayDirectionValue.textContent = `${state.rayDirection}°`;
+      }
+      if (action === "pause") togglePause();
+    });
+    const deactivate = () => button.classList.remove("active");
+    button.addEventListener("pointerup", deactivate);
+    button.addEventListener("pointercancel", deactivate);
+  });
+
   window.addEventListener("keydown", e => {
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     state.keys[key] = true;
