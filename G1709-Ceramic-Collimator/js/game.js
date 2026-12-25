@@ -34,7 +34,15 @@
     beamError: document.getElementById("beamErrorValue"),
     targetStatus: document.getElementById("targetStatus"),
     levelChallenge: document.getElementById("levelChallenge"),
-    status: document.getElementById("statusText")
+    status: document.getElementById("statusText"),
+    levelIndicator: document.getElementById("levelIndicator"),
+    hudTimer: document.getElementById("hudTimer"),
+    hudScore: document.getElementById("hudScore"),
+    hudProgressValue: document.getElementById("hudProgressValue"),
+    hudProgressBar: document.getElementById("hudProgressBar"),
+    progressTrack: document.querySelector(".progress-track"),
+    hudPauseButton: document.getElementById("hudPauseButton"),
+    hudRestartButton: document.getElementById("hudRestartButton")
   };
 
   const state = {
@@ -1225,7 +1233,9 @@
     ui.alignmentMeter.style.width = `${state.alignment}%`;
     ui.alignmentMeter.style.background = state.alignment > 60 ? "#5ce1e6" : state.alignment > 25 ? "#ffb84d" : "#ff5c63";
     ui.score.textContent = String(state.score).padStart(4, "0");
+    if (ui.hudScore) ui.hudScore.textContent = String(state.score).padStart(4, "0");
     ui.time.textContent = state.remaining.toFixed(1);
+    if (ui.hudTimer) ui.hudTimer.textContent = state.remaining.toFixed(1);
     if (ui.accuracy) ui.accuracy.textContent = `${calculateAccuracy()}%`;
     if (ui.elapsed) ui.elapsed.textContent = `${state.elapsed.toFixed(1)}s`;
     if (ui.beamAlignment) ui.beamAlignment.textContent = `${state.beamAlignment}%`;
@@ -1237,7 +1247,15 @@
     if (ui.targetStatus) {
       const activeCount = state.targets.filter(target => target.activated).length;
       ui.targetStatus.textContent = `Targets: ${activeCount} / ${state.targets.length} active`;
+      if (ui.hudProgressValue) ui.hudProgressValue.textContent = `${activeCount} / ${state.targets.length}`;
+      if (ui.hudProgressBar) ui.hudProgressBar.style.width = `${state.targets.length ? activeCount / state.targets.length * 100 : 0}%`;
+      if (ui.progressTrack) ui.progressTrack.setAttribute("aria-valuenow", String(activeCount));
+      if (ui.progressTrack) ui.progressTrack.setAttribute("aria-valuemax", String(state.targets.length));
     }
+    if (ui.levelIndicator) {
+      ui.levelIndicator.textContent = state.layoutMode === "beginner" ? "I / BEGINNER" : "II / CHALLENGE";
+    }
+    if (ui.hudPauseButton) ui.hudPauseButton.textContent = state.paused ? "RESUME" : "PAUSE";
     if (ui.levelChallenge) {
       ui.levelChallenge.textContent = state.layoutMode === "beginner"
         ? "Beginner challenge: achieve 70% beam alignment and activate both targets."
@@ -1269,6 +1287,7 @@
       layoutButton.textContent = state.layoutMode === "beginner" ? "KILN I / BEGINNER" : "KILN II / CHALLENGE";
       layoutButton.setAttribute("aria-pressed", String(state.layoutMode === "beginner"));
       reset();
+      if (ui.levelIndicator) ui.levelIndicator.textContent = state.layoutMode === "beginner" ? "I / BEGINNER" : "II / CHALLENGE";
     });
   }
   rayDirectionInput.addEventListener("input", () => {
@@ -1282,6 +1301,22 @@
 
   startButton.addEventListener("click", startGame);
   resumeButton.addEventListener("click", togglePause);
+  ui.hudPauseButton.addEventListener("click", () => {
+    buttonSound();
+    togglePause();
+  });
+  ui.hudRestartButton.addEventListener("click", () => {
+    buttonSound();
+    reset();
+    state.running = true;
+    state.paused = false;
+    pauseOverlay.classList.add("hidden");
+    startOverlay.classList.add("hidden");
+    mainMenu.classList.add("hidden");
+    ui.status.textContent = "CALIBRATION ACTIVE";
+    state.lastTime = performance.now();
+    startMusic();
+  });
 
   function syncRayToNodes() {
     state.rayDirection = normalizeAngleDegrees(

@@ -56,6 +56,33 @@
       </aside>
 
       <div class="stage-column">
+      <div class="game-hud" aria-label="Game controls and progress">
+        <div class="hud-level">
+          <span>CHAMBER</span>
+          <strong id="levelIndicator">I / BEGINNER</strong>
+        </div>
+        <div class="hud-time">
+          <span>TIME</span>
+          <strong id="hudTimer">60.0</strong>
+        </div>
+        <div class="hud-score">
+          <span>SCORE</span>
+          <strong id="hudScore">0000</strong>
+        </div>
+        <div class="hud-progress">
+          <div class="hud-progress-label">
+            <span>MISSION PROGRESS</span>
+            <strong id="hudProgressValue">0 / 2</strong>
+          </div>
+          <div class="progress-track" role="progressbar" aria-label="Mission progress" aria-valuemin="0" aria-valuemax="2" aria-valuenow="0">
+            <i id="hudProgressBar"></i>
+          </div>
+        </div>
+        <div class="hud-actions">
+          <button id="hudPauseButton" type="button" aria-label="Pause game">PAUSE</button>
+          <button id="hudRestartButton" type="button" aria-label="Restart level">RESTART</button>
+        </div>
+      </div>
       <div class="stage-wrap">
         <canvas id="gameCanvas" width="960" height="540" aria-label="G1709 collimator game"></canvas>
         <div id="mainMenu" class="overlay menu-overlay">
