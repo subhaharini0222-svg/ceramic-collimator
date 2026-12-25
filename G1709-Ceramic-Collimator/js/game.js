@@ -62,6 +62,7 @@
     beamAlignment: 100,
     beamAngleError: 0,
     beamOffsetError: 0,
+    fogInterference: 0,
     levelCompleted: false,
     elapsed: 0,
     accuracySamples: [],
@@ -103,6 +104,15 @@
 
   function random(min, max) { return min + Math.random() * (max - min); }
 
+  function crackOrigin(crack) {
+    if (state.layoutMode !== "advanced") return { x: crack.x, y: crack.y };
+    const phase = crack.phase || 0;
+    return {
+      x: crack.x + Math.sin(state.elapsed * .72 + phase) * (18 + (crack.phase || 0) * 2),
+      y: crack.y + Math.cos(state.elapsed * .58 + phase) * 12
+    };
+  }
+
   function normalizeAngleDegrees(angle) {
     let normalized = ((angle + 180) % 360 + 360) % 360 - 180;
     return normalized;
@@ -134,7 +144,12 @@
     const perpendicularUnitY = beamDirectionX;
     const angleScore = Math.max(0, 1 - Math.abs(angleDifference) / 30);
     const offsetScore = Math.max(0, 1 - Math.abs(offsetError) / 70);
-    state.beamAlignment = Math.round(100 * angleScore * offsetScore);
+    const geometricAlignment = 100 * angleScore * offsetScore;
+    const fogInterference = state.layoutMode === "advanced"
+      ? .12 + .11 * (.5 + .5 * Math.sin(state.fogPhase * .9 + state.elapsed * .12))
+      : 0;
+    state.fogInterference = fogInterference;
+    state.beamAlignment = Math.round(geometricAlignment * (1 - fogInterference));
     if (state.running && state.accuracySamples.length < 600) {
       state.accuracySamples.push(state.beamAlignment);
     }
@@ -190,6 +205,14 @@
       state.thermalCracks.forEach(crack => { crack.active = true; });
       state.targets[0].x = 760; state.targets[0].y = 300; state.targets[0].orientation = 0;
       state.targets[1].x = 850; state.targets[1].y = 300; state.targets[1].orientation = 0;
+      state.targets.forEach(target => {
+        target.baseX = target.x;
+        target.baseY = target.y;
+        target.baseOrientation = target.orientation;
+        target.motionX = 0;
+        target.motionY = 0;
+        target.motionOrientation = 0;
+      });
     } else {
       state.thermalCracks.forEach(crack => { crack.active = true; });
       state.obstacles = [
@@ -202,6 +225,15 @@
       ];
       state.targets[0].x = 810; state.targets[0].y = 210; state.targets[0].openingRadius = 16; state.targets[0].orientation = Math.PI;
       state.targets[1].x = 900; state.targets[1].y = 330; state.targets[1].openingRadius = 16; state.targets[1].orientation = Math.PI / 2;
+      state.targets.forEach((target, index) => {
+        target.baseX = target.x;
+        target.baseY = target.y;
+        target.baseOrientation = target.orientation;
+        target.motionX = index === 0 ? 18 : 24;
+        target.motionY = index === 0 ? 26 : 18;
+        target.motionOrientation = index === 0 ? .18 : .24;
+        target.motionPhase = index * 1.9;
+      });
     }
     state.interactionObjects.forEach(object => { object.activated = false; });
     state.spawnTimer = 0;
@@ -347,13 +379,14 @@
     state.crackDamageCooldown = Math.max(0, state.crackDamageCooldown - dt);
     for (const crack of state.thermalCracks) {
       if (!crack.active) continue;
+      const origin = crackOrigin(crack);
       let previous = [0, 0];
       for (let i = 1; i < crack.segments.length; i++) {
         const next = crack.segments[i];
-        const ax = crack.x + previous[0];
-        const ay = crack.y + previous[1];
-        const bx = crack.x + next[0];
-        const by = crack.y + next[1];
+        const ax = origin.x + previous[0];
+        const ay = origin.y + previous[1];
+        const bx = origin.x + next[0];
+        const by = origin.y + next[1];
         if (pointSegmentDistance(p.x, p.y, ax, ay, bx, by) <= p.radius + 6) {
           if (state.crackDamageCooldown <= 0) {
             state.alignment = Math.max(0, state.alignment - 10);
@@ -487,13 +520,14 @@
     }
     for (const crack of state.thermalCracks) {
       if (!crack.active) continue;
+      const origin = crackOrigin(crack);
       let previous = [0, 0];
       for (let i = 1; i < crack.segments.length; i++) {
         const next = crack.segments[i];
         if (segmentsIntersect(
           ax, ay, bx, by,
-          crack.x + previous[0], crack.y + previous[1],
-          crack.x + next[0], crack.y + next[1]
+          origin.x + previous[0], origin.y + previous[1],
+          origin.x + next[0], origin.y + next[1]
         )) return true;
         previous = next;
       }
@@ -510,6 +544,14 @@
 
   function update(dt) {
     state.fogPhase += dt;
+    if (state.layoutMode === "advanced") {
+      for (const target of state.targets) {
+        const phase = target.motionPhase || 0;
+        target.x = target.baseX + Math.sin(state.elapsed * .62 + phase) * (target.motionX || 0);
+        target.y = target.baseY + Math.cos(state.elapsed * .48 + phase) * (target.motionY || 0);
+        target.orientation = target.baseOrientation + Math.sin(state.elapsed * .74 + phase) * (target.motionOrientation || 0);
+      }
+    }
     for (const mote of state.ambientMotes) {
       mote.y -= mote.speed * dt;
       mote.x += Math.sin(state.elapsed * .35 + mote.phase) * mote.drift * dt;
@@ -610,8 +652,9 @@
       const y = 130 + band * 145 + Math.sin(state.fogPhase * (.18 + band * .025) + band) * 18;
       const x = ((state.fogPhase * (9 + band * 3)) % 230) - 115;
       const gradient = ctx.createRadialGradient(480 + x, y, 20, 480 + x, y, 260);
-      gradient.addColorStop(0, "rgba(190,210,205,.075)");
-      gradient.addColorStop(.55, "rgba(150,170,165,.035)");
+      const density = state.layoutMode === "advanced" ? .11 + .055 * (.5 + .5 * Math.sin(state.fogPhase * .9 + band)) : .075;
+      gradient.addColorStop(0, `rgba(190,210,205,${density})`);
+      gradient.addColorStop(.55, `rgba(150,170,165,${density * .47})`);
       gradient.addColorStop(1, "rgba(150,170,165,0)");
       ctx.fillStyle = gradient;
       ctx.beginPath();
@@ -845,8 +888,9 @@
     for (const crack of state.thermalCracks) {
       if (!crack.active) continue;
       const pulse = .68 + Math.sin(time * 4.2 + crack.phase) * .22;
+      const origin = crackOrigin(crack);
       ctx.save();
-      ctx.translate(crack.x, crack.y);
+      ctx.translate(origin.x, origin.y);
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
 
@@ -1089,7 +1133,8 @@
     if (ui.beamAlignment) ui.beamAlignment.textContent = `${state.beamAlignment}%`;
     if (ui.beamError) {
       const offset = Number.isFinite(state.beamOffsetError) ? state.beamOffsetError.toFixed(1) : "—";
-      ui.beamError.textContent = `ANGLE ${state.beamAngleError.toFixed(1)}° // OFFSET ${offset}`;
+      const fog = state.layoutMode === "advanced" ? ` // FOG ${Math.round(state.fogInterference * 100)}%` : "";
+      ui.beamError.textContent = `ANGLE ${state.beamAngleError.toFixed(1)}° // OFFSET ${offset}${fog}`;
     }
     if (ui.targetStatus) {
       const activeCount = state.targets.filter(target => target.activated).length;
