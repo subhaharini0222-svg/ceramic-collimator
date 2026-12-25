@@ -1185,15 +1185,33 @@
   startButton.addEventListener("click", startGame);
   resumeButton.addEventListener("click", togglePause);
 
+  function syncRayToNodes() {
+    state.rayDirection = normalizeAngleDegrees(
+      Math.atan2(
+        state.collimatorNodes[1].y - state.collimatorNodes[0].y,
+        state.collimatorNodes[1].x - state.collimatorNodes[0].x
+      ) * 180 / Math.PI
+    );
+    rayDirectionInput.value = String(Math.round(state.rayDirection));
+    rayDirectionValue.textContent = `${Math.round(state.rayDirection)}°`;
+  }
+
   window.addEventListener("keydown", e => {
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     state.keys[key] = true;
     if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key)) e.preventDefault();
     if (key === "p") togglePause();
     if (key === "e") interact();
-    if (key === "1") state.selectedNode = 0;
-    if (key === "2") state.selectedNode = 1;
-    if (key === "n") state.adjustMode = !state.adjustMode;
+    if (key === "1" || key === "2") {
+      state.selectedNode = key === "1" ? 0 : 1;
+      if (state.adjustMode) ui.status.textContent = `NODE ADJUSTMENT: ${state.collimatorNodes[state.selectedNode].label}`;
+    }
+    if (key === "n") {
+      state.adjustMode = !state.adjustMode;
+      ui.status.textContent = state.adjustMode
+        ? `NODE ADJUSTMENT: ${state.collimatorNodes[state.selectedNode].label}`
+        : "CALIBRATION ACTIVE";
+    }
     if (state.adjustMode) {
       const node = state.collimatorNodes[state.selectedNode];
       const step = e.shiftKey ? 12 : 4;
@@ -1204,12 +1222,7 @@
       node.x = Math.max(55, Math.min(VIEW_WIDTH - 55, node.x));
       node.y = Math.max(55, Math.min(VIEW_HEIGHT - 55, node.y));
       if (["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)) {
-        state.rayDirection = Math.atan2(
-          state.collimatorNodes[1].y - state.collimatorNodes[0].y,
-          state.collimatorNodes[1].x - state.collimatorNodes[0].x
-        ) * 180 / Math.PI;
-        rayDirectionInput.value = String(Math.round(state.rayDirection));
-        rayDirectionValue.textContent = `${Math.round(state.rayDirection)}°`;
+        syncRayToNodes();
       }
     }
     if (key === "[") {
@@ -1233,30 +1246,77 @@
   });
 
   let pointerActive = false;
-  function movePlayerFromPointer(e) {
+  let draggedNodeIndex = -1;
+
+  function canvasCoordinates(e) {
     const rect = canvas.getBoundingClientRect();
-    const x = (e.clientX - rect.left) * VIEW_WIDTH / rect.width;
-    const y = (e.clientY - rect.top) * VIEW_HEIGHT / rect.height;
-    state.player.x += (Math.min(380, Math.max(55, x)) - state.player.x) * .18;
-    state.player.y += (Math.max(38, Math.min(VIEW_HEIGHT - 38, y)) - state.player.y) * .18;
+    return {
+      x: (e.clientX - rect.left) * VIEW_WIDTH / rect.width,
+      y: (e.clientY - rect.top) * VIEW_HEIGHT / rect.height
+    };
   }
-  canvas.addEventListener("pointerdown", e => { pointerActive = true; canvas.setPointerCapture(e.pointerId); movePlayerFromPointer(e); });
-  canvas.addEventListener("pointermove", e => { if (pointerActive) movePlayerFromPointer(e); });
-  canvas.addEventListener("pointerup", () => { pointerActive = false; });
+
+  function movePlayerFromPointer(e) {
+    const point = canvasCoordinates(e);
+    state.player.x = Math.min(380, Math.max(55, point.x));
+    state.player.y = Math.max(38, Math.min(VIEW_HEIGHT - 38, point.y));
+  }
+  canvas.addEventListener("pointerdown", e => {
+    const point = canvasCoordinates(e);
+    let nearestIndex = -1;
+    let nearestDistance = Infinity;
+    state.collimatorNodes.forEach((node, index) => {
+      const distance = Math.hypot(point.x - node.x, point.y - node.y);
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearestIndex = index;
+      }
+    });
+    pointerActive = true;
+    canvas.setPointerCapture(e.pointerId);
+    if (nearestIndex >= 0 && nearestDistance <= 55) {
+      draggedNodeIndex = nearestIndex;
+      state.selectedNode = nearestIndex;
+      state.adjustMode = true;
+      ui.status.textContent = `NODE ADJUSTMENT: ${state.collimatorNodes[nearestIndex].label}`;
+    } else {
+      draggedNodeIndex = -1;
+      movePlayerFromPointer(e);
+    }
+  });
+  canvas.addEventListener("pointermove", e => {
+    if (!pointerActive) return;
+    if (draggedNodeIndex >= 0) {
+      const point = canvasCoordinates(e);
+      const node = state.collimatorNodes[draggedNodeIndex];
+      node.x = Math.max(55, Math.min(VIEW_WIDTH - 55, point.x));
+      node.y = Math.max(55, Math.min(VIEW_HEIGHT - 55, point.y));
+      syncRayToNodes();
+    } else {
+      movePlayerFromPointer(e);
+    }
+  });
+  canvas.addEventListener("pointerup", () => {
+    pointerActive = false;
+    draggedNodeIndex = -1;
+  });
+  canvas.addEventListener("pointercancel", () => {
+    pointerActive = false;
+    draggedNodeIndex = -1;
+  });
 
   canvas.addEventListener("dblclick", e => {
-    const rect = canvas.getBoundingClientRect();
-    const x = (e.clientX - rect.left) * VIEW_WIDTH / rect.width;
-    const y = (e.clientY - rect.top) * VIEW_HEIGHT / rect.height;
+    const point = canvasCoordinates(e);
     let nearest = -1;
     let nearestDistance = Infinity;
     state.collimatorNodes.forEach((node, index) => {
-      const distance = Math.hypot(x - node.x, y - node.y);
+      const distance = Math.hypot(point.x - node.x, point.y - node.y);
       if (distance < nearestDistance) { nearestDistance = distance; nearest = index; }
     });
     if (nearest >= 0 && nearestDistance < 55) {
       state.selectedNode = nearest;
       state.adjustMode = true;
+      ui.status.textContent = `NODE ADJUSTMENT: ${state.collimatorNodes[nearest].label}`;
     }
   });
 
